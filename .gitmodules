@@ -1,0 +1,3 @@
+[submodule "fox-monokai-zed"]
+	path = fox-monokai-zed
+	url = git@github.com:vbfox/fox-monokai-zed.git
