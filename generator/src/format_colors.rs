@@ -86,13 +86,30 @@ fn collect_string_lits(node: &CstNode, out: &mut Vec<jsonc_parser::cst::CstStrin
     }
 }
 
-/// Format all color strings in a JSONC file, writing the result to a new file.
-///
-/// - `input_path`: path to the source `.json` / `.jsonc` file.
-/// - `output_path`: path where the formatted file will be written.
+
+fn format_colors_in_jsonc(root: &CstRootNode) -> usize {
+    let mut string_lits = Vec::new();
+    if let Some(root_value) = root.value() {
+        collect_string_lits(&root_value, &mut string_lits);
+    }
+
+    let mut count = 0usize;
+    for string_lit in string_lits {
+        let raw = string_lit.decoded_value().unwrap_or_default();
+        if let Some(formatted) = format_color(&raw) {
+            if formatted != raw {
+                string_lit.set_raw_value(format!("\"{}\"", formatted));
+                count += 1;
+            }
+        }
+    }
+    count
+}
+
+/// Format all color strings in a JSONC file
 ///
 /// Returns the number of color values that were reformatted.
-pub fn format_colors_in_file(
+pub fn format_colors_in_jsonc_file(
     input_path: &Path,
     output_path: &Path,
 ) -> Result<usize, Box<dyn std::error::Error>> {
@@ -105,27 +122,6 @@ pub fn format_colors_in_file(
 
     std::fs::write(output_path, root.to_string())?;
     Ok(count)
-}
-
-fn format_colors_in_jsonc(root: &CstRootNode) -> usize {
-    // Collect all string literals first so we don't mutate while iterating.
-    let mut string_lits = Vec::new();
-    if let Some(root_value) = root.value() {
-        collect_string_lits(&root_value, &mut string_lits);
-    }
-
-    let mut count = 0usize;
-    for string_lit in string_lits {
-        let raw = string_lit.decoded_value().unwrap_or_default();
-        if let Some(formatted) = format_color(&raw) {
-            if formatted != raw {
-                // Re-encode as a quoted JSON string (no special chars in hex colors).
-                string_lit.set_raw_value(format!("\"{}\"", formatted));
-                count += 1;
-            }
-        }
-    }
-    count
 }
 
 #[cfg(test)]
@@ -165,29 +161,11 @@ mod tests {
     }
 
     #[test]
-    fn test_format_colors_in_memory() {
-        // "#aabbccff"  → "#AABBCC"    (FF alpha stripped, uppercased)      → changed
-        // "hello"      → not a color                                        → unchanged
-        // "#11223344"  → "#11223344"  already uppercase, alpha 44 ≠ FF     → unchanged
-        // "#abc"       → "#AABBCC"    short-form expanded, uppercased       → changed
+    fn test_format_colors_in_jsonc() {
         let json = r##"{"color": "#aabbccff", "other": "hello", "alpha": "#11223344", "short": "#abc"}"##;
         let root = CstRootNode::parse(json, &ParseOptions::default()).unwrap();
 
-        let mut string_lits = Vec::new();
-        if let Some(root_value) = root.value() {
-            collect_string_lits(&root_value, &mut string_lits);
-        }
-
-        let mut count = 0;
-        for string_lit in string_lits {
-            let raw = string_lit.decoded_value().unwrap_or_default();
-            if let Some(formatted) = format_color(&raw) {
-                if formatted != raw {
-                    string_lit.set_raw_value(format!("\"{}\"", formatted));
-                    count += 1;
-                }
-            }
-        }
+        let count = format_colors_in_jsonc(&root);
 
         let result = root.to_string();
         assert_eq!(count, 2);

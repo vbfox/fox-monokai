@@ -57,7 +57,7 @@ fn generate_zed() {
 
     let output_path = input_path.clone();
 
-    match format_colors::format_colors_in_file(&input_path, &output_path) {
+    match format_colors::format_colors_in_jsonc_file(&input_path, &output_path) {
         Ok(count) => {
             if count == 0 {
                 println!("  All colors already normalized, no changes made.");
