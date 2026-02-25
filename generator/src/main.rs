@@ -1,0 +1,73 @@
+mod format_colors;
+
+use std::path::PathBuf;
+
+use clap::{Parser, Subcommand};
+
+#[derive(Parser)]
+#[command(name = "fox-monokai-generator", about = "Generate Fox Monokai themes for various applications")]
+struct Cli {
+    #[command(subcommand)]
+    command: Command,
+}
+
+#[derive(Subcommand)]
+enum Command {
+    /// Generate the Windows Terminal color scheme
+    WindowsTerminal,
+    /// Generate the Zed editor theme
+    Zed,
+    /// Generate all themes
+    All,
+}
+
+fn main() {
+    let cli = Cli::parse();
+
+    match cli.command {
+        Command::WindowsTerminal => {
+            generate_windows_terminal();
+        }
+        Command::Zed => {
+            generate_zed();
+        }
+        Command::All => {
+            generate_windows_terminal();
+            generate_zed();
+        }
+    }
+}
+
+fn generate_windows_terminal() {
+    println!("Generating Windows Terminal theme...");
+}
+
+fn generate_zed() {
+    println!("Formatting colors in Zed theme...");
+
+    let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    let repo_root = manifest_dir
+        .parent()
+        .expect("generator crate should have a parent directory");
+
+    let input_path = repo_root
+        .join("fox-monokai-zed")
+        .join("themes")
+        .join("FoxMonokai.json");
+
+    let output_path = input_path.clone();
+
+    match format_colors::format_colors_in_file(&input_path, &output_path) {
+        Ok(count) => {
+            if count == 0 {
+                println!("  All colors already normalized, no changes made.");
+            } else {
+                println!("  Reformatted {} color value(s) in {}.", count, input_path.display());
+            }
+        }
+        Err(e) => {
+            eprintln!("Error formatting colors: {}", e);
+            std::process::exit(1);
+        }
+    }
+}
