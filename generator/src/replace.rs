@@ -6,9 +6,11 @@ use std::path::Path;
 
 use jsonc_parser::ParseOptions;
 use jsonc_parser::cst::{CstContainerNode, CstInputValue, CstNode, CstRootNode};
+use owo_colors::OwoColorize;
 use serde::Deserialize;
 use similar::{ChangeTag, TextDiff};
 
+use crate::format_colors::{format_color, format_colors_in_jsonc};
 use crate::queryable_cst::QueryableCstNode;
 use jsonpath_rust::JsonPath;
 
@@ -69,7 +71,8 @@ fn resolve_replacements(
                         var_name, key, json_path
                     )
                 })?;
-                resolved_changes.push((key.clone(), value.clone()));
+                let new_value = format_color(&value).unwrap_or_else(|| value.clone());
+                resolved_changes.push((key.clone(), new_value));
             }
 
             resolved_replacements.push(ResolvedReplacement {
@@ -176,18 +179,17 @@ pub fn apply_replacements_to_file(
 /// Print a colored unified-style diff to stdout.
 pub fn print_diff(path: &str, result: &ApplyResult) {
     if !result.has_changes() {
-        println!("  {} — no changes", path);
+        println!("{} — no changes", path);
         return;
     }
 
-    println!("--- {}", path);
-    println!("+++ {}", path);
+    println!("{} - changes:", path);
 
     let diff = TextDiff::from_lines(&result.original, &result.modified);
     for change in diff.iter_all_changes() {
         match change.tag() {
-            ChangeTag::Delete => print!("\x1b[31m-{}\x1b[0m", change),
-            ChangeTag::Insert => print!("\x1b[32m+{}\x1b[0m", change),
+            ChangeTag::Delete => print!("{}", format!("-{}", change).red()),
+            ChangeTag::Insert => print!("{}", format!("+{}", change).green()),
             ChangeTag::Equal => print!(" {}", change),
         }
     }
@@ -197,7 +199,7 @@ pub fn print_diff(path: &str, result: &ApplyResult) {
 
 /// Run the replace command.
 ///
-/// `replacements_path` — path to the replacements JSON file.  
+/// `replacements_path` — path to the replacements JSON file.
 /// `write` — if `true`, write changes to disk; otherwise only print a diff.
 pub fn run_replace(
     replacements_path: &Path,
@@ -208,9 +210,7 @@ pub fn run_replace(
 
     let resolved_files = parse_replacements_file(&content)?;
 
-    let base_dir = replacements_path
-        .parent()
-        .unwrap_or_else(|| Path::new("."));
+    let base_dir = replacements_path.parent().unwrap_or_else(|| Path::new("."));
 
     for file_entry in &resolved_files {
         let file_path = base_dir.join(&file_entry.path);
@@ -297,8 +297,14 @@ mod tests {
         }];
 
         let result = apply_replacements_to_text(source, &replacements).unwrap();
-        assert!(result.modified.contains("\"#NEW\""), "value should be updated");
-        assert!(!result.modified.contains("\"#OLD\""), "old value should be gone");
+        assert!(
+            result.modified.contains("\"#NEW\""),
+            "value should be updated"
+        );
+        assert!(
+            !result.modified.contains("\"#OLD\""),
+            "old value should be gone"
+        );
         assert_eq!(result.changes_count, 1);
     }
 
@@ -311,9 +317,18 @@ mod tests {
         }];
 
         let result = apply_replacements_to_text(source, &replacements).unwrap();
-        assert!(result.modified.contains("\"newkey\""), "new key should be present");
-        assert!(result.modified.contains("\"#AAA\""), "new value should be present");
-        assert!(result.modified.contains("\"existing\""), "existing key should be preserved");
+        assert!(
+            result.modified.contains("\"newkey\""),
+            "new key should be present"
+        );
+        assert!(
+            result.modified.contains("\"#AAA\""),
+            "new value should be present"
+        );
+        assert!(
+            result.modified.contains("\"existing\""),
+            "existing key should be preserved"
+        );
         assert_eq!(result.changes_count, 1);
     }
 
@@ -368,8 +383,14 @@ mod tests {
         }];
 
         let result = apply_replacements_to_text(source, &replacements).unwrap();
-        assert!(result.modified.contains("\"#NEW\""), "dark theme fg should be updated");
-        assert!(result.modified.contains("\"#LIGHT\""), "light theme fg should be untouched");
+        assert!(
+            result.modified.contains("\"#NEW\""),
+            "dark theme fg should be updated"
+        );
+        assert!(
+            result.modified.contains("\"#LIGHT\""),
+            "light theme fg should be untouched"
+        );
         assert_eq!(result.changes_count, 1);
     }
 
@@ -383,7 +404,10 @@ mod tests {
 
         let result = apply_replacements_to_text(source, &replacements).unwrap();
         assert!(result.modified.contains("\"#NEW\""));
-        assert!(result.modified.contains("\"#OTHER\""), "second scheme should be untouched");
+        assert!(
+            result.modified.contains("\"#OTHER\""),
+            "second scheme should be untouched"
+        );
     }
 
     #[test]
@@ -431,8 +455,14 @@ mod tests {
 
         let result = apply_replacements_to_text(source, &resolved[0].replacements).unwrap();
 
-        assert!(result.modified.contains("\"#AABBCC\""), "fg should be updated");
-        assert!(result.modified.contains("\"#112233\""), "bg should be appended");
+        assert!(
+            result.modified.contains("\"#AABBCC\""),
+            "fg should be updated"
+        );
+        assert!(
+            result.modified.contains("\"#112233\""),
+            "bg should be appended"
+        );
         assert!(!result.modified.contains("\"#OLD_FG\""), "old value gone");
         assert_eq!(result.changes_count, 2);
     }

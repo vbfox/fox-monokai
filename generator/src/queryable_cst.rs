@@ -169,9 +169,9 @@ impl Queryable for QueryableCstNode {
         match effective {
             CstNode::Container(CstContainerNode::Object(obj)) => {
                 obj.get(key)?; // verify the key actually exists before touching the cache
-                let children =
-                    self.object_children
-                        .get_or_init(|| build_object_children(&self.node));
+                let children = self
+                    .object_children
+                    .get_or_init(|| build_object_children(&self.node));
                 children.iter().find(|(k, _)| k == key).map(|(_, v)| v)
             }
             _ => None,
@@ -193,9 +193,9 @@ impl Queryable for QueryableCstNode {
         let effective = self.effective_node()?;
         match effective {
             CstNode::Container(CstContainerNode::Object(_)) => {
-                let children =
-                    self.object_children
-                        .get_or_init(|| build_object_children(&self.node));
+                let children = self
+                    .object_children
+                    .get_or_init(|| build_object_children(&self.node));
                 Some(children.iter().map(|(k, v)| (k.as_str(), v)).collect())
             }
             _ => None,
@@ -256,9 +256,11 @@ fn build_array_children(node: &CstNode) -> Vec<QueryableCstNode> {
         None => return Vec::new(),
     };
     match effective {
-        CstNode::Container(CstContainerNode::Array(arr)) => {
-            arr.elements().into_iter().map(QueryableCstNode::new).collect()
-        }
+        CstNode::Container(CstContainerNode::Array(arr)) => arr
+            .elements()
+            .into_iter()
+            .map(QueryableCstNode::new)
+            .collect(),
         _ => Vec::new(),
     }
 }
@@ -472,10 +474,7 @@ mod tests {
 
     #[test]
     fn test_from_vec() {
-        let items = vec![
-            QueryableCstNode::from(1i64),
-            QueryableCstNode::from(2i64),
-        ];
+        let items = vec![QueryableCstNode::from(1i64), QueryableCstNode::from(2i64)];
         let node = QueryableCstNode::from(items);
         let text = node.inner().to_string();
         assert!(text.starts_with('[') && text.ends_with(']'));

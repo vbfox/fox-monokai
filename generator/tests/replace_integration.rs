@@ -30,7 +30,11 @@ fn test_integration_apply_matches_expected() {
     let resolved_files = parse_replacements_file(&replacements_json)
         .expect("replacements_test.json should parse without error");
 
-    assert_eq!(resolved_files.len(), 1, "fixture has exactly one file entry");
+    assert_eq!(
+        resolved_files.len(),
+        1,
+        "fixture has exactly one file entry"
+    );
 
     let result = apply_replacements_to_text(&source, &resolved_files[0].replacements)
         .expect("apply_replacements_to_text should succeed");
@@ -74,8 +78,8 @@ fn test_integration_light_theme_untouched() {
     let replacements_json = read_fixture("replacements_test.json");
     let source = read_fixture("target_test.jsonc");
 
-    let resolved_files = parse_replacements_file(&replacements_json)
-        .expect("replacements_test.json should parse");
+    let resolved_files =
+        parse_replacements_file(&replacements_json).expect("replacements_test.json should parse");
 
     let result = apply_replacements_to_text(&source, &resolved_files[0].replacements)
         .expect("apply should succeed");
@@ -100,8 +104,8 @@ fn test_integration_second_scheme_untouched() {
     let replacements_json = read_fixture("replacements_test.json");
     let source = read_fixture("target_test.jsonc");
 
-    let resolved_files = parse_replacements_file(&replacements_json)
-        .expect("replacements_test.json should parse");
+    let resolved_files =
+        parse_replacements_file(&replacements_json).expect("replacements_test.json should parse");
 
     let result = apply_replacements_to_text(&source, &resolved_files[0].replacements)
         .expect("apply should succeed");
@@ -129,8 +133,8 @@ fn test_integration_comments_preserved() {
     let replacements_json = read_fixture("replacements_test.json");
     let source = read_fixture("target_test.jsonc");
 
-    let resolved_files = parse_replacements_file(&replacements_json)
-        .expect("replacements_test.json should parse");
+    let resolved_files =
+        parse_replacements_file(&replacements_json).expect("replacements_test.json should parse");
 
     let result = apply_replacements_to_text(&source, &resolved_files[0].replacements)
         .expect("apply should succeed");
@@ -145,11 +149,15 @@ fn test_integration_comments_preserved() {
         "dark variant comment must be preserved"
     );
     assert!(
-        result.modified.contains("// foreground is intentionally wrong"),
+        result
+            .modified
+            .contains("// foreground is intentionally wrong"),
         "inline comment above foreground must be preserved"
     );
     assert!(
-        result.modified.contains("// accent_color is intentionally missing"),
+        result
+            .modified
+            .contains("// accent_color is intentionally missing"),
         "comment above the appended key must be preserved"
     );
     assert!(

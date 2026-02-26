@@ -10,7 +10,7 @@ use jsonc_parser::cst::{CstLeafNode, CstNode, CstRootNode};
 /// - Expand short 4-digit #RGBA → #RRGGBBAA.
 /// - Uppercase all hex digits.
 /// - Return None if the string does not look like a color.
-fn format_color(value: &str) -> Option<String> {
+pub fn format_color(value: &str) -> Option<String> {
     let hex = value.strip_prefix('#')?;
 
     if !hex.chars().all(|c| c.is_ascii_hexdigit()) {
@@ -86,8 +86,7 @@ fn collect_string_lits(node: &CstNode, out: &mut Vec<jsonc_parser::cst::CstStrin
     }
 }
 
-
-fn format_colors_in_jsonc(root: &CstRootNode) -> usize {
+pub fn format_colors_in_jsonc(root: &CstRootNode) -> usize {
     let mut string_lits = Vec::new();
     if let Some(root_value) = root.value() {
         collect_string_lits(&root_value, &mut string_lits);
@@ -162,15 +161,25 @@ mod tests {
 
     #[test]
     fn test_format_colors_in_jsonc() {
-        let json = r##"{"color": "#aabbccff", "other": "hello", "alpha": "#11223344", "short": "#abc"}"##;
+        let json =
+            r##"{"color": "#aabbccff", "other": "hello", "alpha": "#11223344", "short": "#abc"}"##;
         let root = CstRootNode::parse(json, &ParseOptions::default()).unwrap();
 
         let count = format_colors_in_jsonc(&root);
 
         let result = root.to_string();
         assert_eq!(count, 2);
-        assert!(result.contains("\"#AABBCC\""), "FF alpha not stripped / not uppercased");
-        assert!(result.contains("\"#11223344\""), "non-FF alpha was incorrectly modified");
-        assert!(result.contains("\"hello\""), "non-color string was modified");
+        assert!(
+            result.contains("\"#AABBCC\""),
+            "FF alpha not stripped / not uppercased"
+        );
+        assert!(
+            result.contains("\"#11223344\""),
+            "non-FF alpha was incorrectly modified"
+        );
+        assert!(
+            result.contains("\"hello\""),
+            "non-color string was modified"
+        );
     }
 }

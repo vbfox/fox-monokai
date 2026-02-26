@@ -7,7 +7,10 @@ use std::path::PathBuf;
 use clap::{Parser, Subcommand};
 
 #[derive(Parser)]
-#[command(name = "fox-monokai-generator", about = "Generate Fox Monokai themes for various applications")]
+#[command(
+    name = "fox-monokai-generator",
+    about = "Generate Fox Monokai themes for various applications"
+)]
 struct Cli {
     #[command(subcommand)]
     command: Command,
@@ -78,7 +81,11 @@ fn generate_zed() {
             if count == 0 {
                 println!("  All colors already normalized, no changes made.");
             } else {
-                println!("  Reformatted {} color value(s) in {}.", count, input_path.display());
+                println!(
+                    "  Reformatted {} color value(s) in {}.",
+                    count,
+                    input_path.display()
+                );
             }
         }
         Err(e) => {
