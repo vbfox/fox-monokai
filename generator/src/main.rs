@@ -1,4 +1,5 @@
 mod format_colors;
+mod queryable_cst;
 mod replace;
 
 use std::path::PathBuf;
