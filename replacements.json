@@ -22,6 +22,7 @@
   },
   "files": [
     {
+      "format": "json",
       "path": "fox-monokai-zed/themes/FoxMonokai.json",
       "replacements": {
         "$.themes[?(@.appearance == \"dark\")].style": {
@@ -48,6 +49,7 @@
       }
     },
     {
+      "format": "json",
       "path": "WindowsTerminal.json",
       "replacements": {
         "$.schemes[0]": {
@@ -75,6 +77,13 @@
           "brightWhite": "terminal.ansi.bright_white",
           "brightYellow": "terminal.ansi.bright_yellow"
         }
+      }
+    },
+    {
+      "format": "text",
+      "path": "ghostty",
+      "replacements": {
+        "^background = (.+)$": "terminal.background"
       }
     }
   ]

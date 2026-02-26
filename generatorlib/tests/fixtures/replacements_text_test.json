@@ -1,0 +1,16 @@
+{
+  "variables": {
+    "fg": "#AABBCC",
+    "bg": "#112233"
+  },
+  "files": [
+    {
+      "format": "text",
+      "path": "target_text_test.txt",
+      "replacements": {
+        "^background = (.+)$": "bg",
+        "^foreground = (.+)$": "fg"
+      }
+    }
+  ]
+}

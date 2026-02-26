@@ -172,6 +172,7 @@ dependencies = [
  "jsonc-parser",
  "jsonpath-rust",
  "owo-colors",
+ "regex",
  "serde",
  "serde_json",
  "similar",

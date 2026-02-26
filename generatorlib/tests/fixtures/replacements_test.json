@@ -7,6 +7,7 @@
   },
   "files": [
     {
+      "format": "json",
       "path": "target_test.jsonc",
       "replacements": {
         "$.themes[?(@.appearance == \"dark\")].style": {

@@ -1,0 +1,7 @@
+# Fox Monokai ghostty test config
+background = #000000
+foreground = #000000
+cursor-color = #000000
+# palette entries
+palette = 0=#000000
+palette = 1=#000000
