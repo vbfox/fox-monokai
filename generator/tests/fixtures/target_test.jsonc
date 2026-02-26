@@ -1,0 +1,39 @@
+{
+  // Fox Monokai test theme file
+  "themes": [
+    {
+      // Dark variant
+      "appearance": "dark",
+      "style": {
+        // foreground is intentionally wrong
+        "foreground": "#000000",
+        // background is intentionally wrong
+        "background": "#000000"
+        // accent_color is intentionally missing
+      }
+    },
+    {
+      // Light variant — should NOT be modified
+      "appearance": "light",
+      "style": {
+        "foreground": "#FFFFFF",
+        "background": "#FFFFFF"
+      }
+    }
+  ],
+  "schemes": [
+    {
+      // Terminal color scheme
+      "name": "Fox Monokai",
+      // red is intentionally wrong
+      "red": "#000000"
+      // foreground is intentionally missing
+    },
+    {
+      // Second scheme — should NOT be modified
+      "name": "Other",
+      "red": "#FF0000",
+      "foreground": "#CCCCCC"
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "variables": {
+    "fg": "#AABBCC",
+    "bg": "#112233",
+    "accent": "#FF6188",
+    "ansi.red": "#E06C75"
+  },
+  "files": [
+    {
+      "path": "target_test.jsonc",
+      "replacements": {
+        "$.themes[?(@.appearance == \"dark\")].style": {
+          "foreground": "fg",
+          "background": "bg",
+          "accent_color": "accent"
+        },
+        "$.schemes[0]": {
+          "red": "ansi.red",
+          "foreground": "fg"
+        }
+      }
+    }
+  ]
+}

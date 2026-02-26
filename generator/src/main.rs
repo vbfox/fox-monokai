@@ -1,4 +1,5 @@
 mod format_colors;
+mod replace;
 
 use std::path::PathBuf;
 
@@ -19,6 +20,14 @@ enum Command {
     Zed,
     /// Generate all themes
     All,
+    /// Apply variable-driven replacements to JSONC files
+    Replace {
+        /// Path to the replacements JSON file
+        file: std::path::PathBuf,
+        /// Write changes to disk instead of printing a diff
+        #[arg(long)]
+        write: bool,
+    },
 }
 
 fn main() {
@@ -34,6 +43,12 @@ fn main() {
         Command::All => {
             generate_windows_terminal();
             generate_zed();
+        }
+        Command::Replace { file, write } => {
+            if let Err(e) = replace::run_replace(&file, write) {
+                eprintln!("Error: {}", e);
+                std::process::exit(1);
+            }
         }
     }
 }
