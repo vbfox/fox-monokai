@@ -8,7 +8,7 @@
 
 use std::path::PathBuf;
 
-use generator::replace::{apply_replacements_to_text, parse_replacements_file};
+use generatorlib::replace::{apply_replacements_to_text, parse_replacements_file};
 
 fn fixtures_dir() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))

@@ -10,7 +10,7 @@ use owo_colors::OwoColorize;
 use serde::Deserialize;
 use similar::{ChangeTag, TextDiff};
 
-use crate::format_colors::{format_color, format_colors_in_jsonc};
+use crate::format_colors::{format_color};
 use crate::queryable_cst::QueryableCstNode;
 use jsonpath_rust::JsonPath;
 

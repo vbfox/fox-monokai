@@ -162,6 +162,13 @@ name = "generator"
 version = "0.1.0"
 dependencies = [
  "clap",
+ "generatorlib",
+]
+
+[[package]]
+name = "generatorlib"
+version = "0.1.0"
+dependencies = [
  "jsonc-parser",
  "jsonpath-rust",
  "owo-colors",

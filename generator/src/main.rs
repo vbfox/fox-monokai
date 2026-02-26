@@ -1,10 +1,8 @@
-mod format_colors;
-mod queryable_cst;
-mod replace;
-
 use std::path::PathBuf;
 
 use clap::{Parser, Subcommand};
+use generatorlib::format_colors;
+use generatorlib::replace;
 
 #[derive(Parser)]
 #[command(

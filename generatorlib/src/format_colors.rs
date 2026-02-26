@@ -86,7 +86,7 @@ fn collect_string_lits(node: &CstNode, out: &mut Vec<jsonc_parser::cst::CstStrin
     }
 }
 
-pub fn format_colors_in_jsonc(root: &CstRootNode) -> usize {
+fn format_colors_in_jsonc(root: &CstRootNode) -> usize {
     let mut string_lits = Vec::new();
     if let Some(root_value) = root.value() {
         collect_string_lits(&root_value, &mut string_lits);
