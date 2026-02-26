@@ -1,0 +1,30 @@
+{
+  "schemes": [
+    {
+      "name": "Fox Monokai",
+
+      "cursorColor": "#ABB2BF",
+      "selectionBackground": "#FCFCFA",
+
+      "background": "#282C34",
+      "foreground": "#ABB2BF",
+
+      "black": "#403E41",
+      "blue": "#528BFF",
+      "cyan": "#56B6C2",
+      "green": "#98C379",
+      "purple": "#C678DD",
+      "red": "#E06C75",
+      "white": "#D7DAE0",
+      "yellow": "#E5C07B",
+      "brightBlack": "#727072",
+      "brightBlue": "#528BFF",
+      "brightCyan": "#78DCE8",
+      "brightGreen": "#A9DC76",
+      "brightPurple": "#7E0097",
+      "brightRed": "#FF6188",
+      "brightWhite": "#FCFCFA",
+      "brightYellow": "#FFD866"
+    }
+  ]
+}

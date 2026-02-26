@@ -1,0 +1,81 @@
+{
+  "variables": {
+    "terminal.foreground": "#abb2bf",
+    "terminal.bright_foreground": "#FCFCFA",
+    "terminal.background": "#282C34",
+    "terminal.ansi.black": "#403E41",
+    "terminal.ansi.bright_black": "#727072",
+    "terminal.ansi.red": "#e06c75",
+    "terminal.ansi.bright_red": "#FF6188",
+    "terminal.ansi.green": "#98c379",
+    "terminal.ansi.bright_green": "#A9DC76",
+    "terminal.ansi.yellow": "#e5c07b",
+    "terminal.ansi.bright_yellow": "#FFD866",
+    "terminal.ansi.blue": "#528bff",
+    "terminal.ansi.bright_blue": "#528bff",
+    "terminal.ansi.magenta": "#c678dd",
+    "terminal.ansi.bright_magenta": "#7e0097",
+    "terminal.ansi.cyan": "#56b6c2",
+    "terminal.ansi.bright_cyan": "#78DCE8",
+    "terminal.ansi.white": "#d7dae0",
+    "terminal.ansi.bright_white": "#FCFCFA"
+  },
+  "files": [
+    {
+      "path": "fox-monokai-zed/themes/FoxMonokai.json",
+      "replacements": {
+        "$.themes[?(@.appearance == \"dark\")].style": {
+          "terminal.foreground": "terminal.foreground",
+          "terminal.bright_foreground": "terminal.bright_foreground",
+          "terminal.background": "terminal.background",
+          "terminal.ansi.black": "terminal.ansi.black",
+          "terminal.ansi.bright_black": "terminal.ansi.bright_black",
+          "terminal.ansi.red": "terminal.ansi.red",
+          "terminal.ansi.bright_red": "terminal.ansi.bright_red",
+          "terminal.ansi.green": "terminal.ansi.green",
+          "terminal.ansi.bright_green": "terminal.ansi.bright_green",
+          "terminal.ansi.yellow": "terminal.ansi.yellow",
+          "terminal.ansi.bright_yellow": "terminal.ansi.bright_yellow",
+          "terminal.ansi.blue": "terminal.ansi.blue",
+          "terminal.ansi.bright_blue": "terminal.ansi.bright_blue",
+          "terminal.ansi.magenta": "terminal.ansi.magenta",
+          "terminal.ansi.bright_magenta": "terminal.ansi.bright_magenta",
+          "terminal.ansi.cyan": "terminal.ansi.cyan",
+          "terminal.ansi.bright_cyan": "terminal.ansi.bright_cyan",
+          "terminal.ansi.white": "terminal.ansi.white",
+          "terminal.ansi.bright_white": "terminal.ansi.bright_white"
+        }
+      }
+    },
+    {
+      "path": "WindowsTerminal.json",
+      "replacements": {
+        "$.schemes[0]": {
+          "cursorColor": "terminal.foreground",
+          "selectionBackground": "terminal.bright_foreground",
+
+          "background": "terminal.background",
+          "foreground": "terminal.foreground",
+
+          "black": "terminal.ansi.black",
+          "blue": "terminal.ansi.blue",
+          "cyan": "terminal.ansi.cyan",
+          "green": "terminal.ansi.green",
+          "purple": "terminal.ansi.magenta",
+          "red": "terminal.ansi.red",
+          "white": "terminal.ansi.white",
+          "yellow": "terminal.ansi.yellow",
+
+          "brightBlack": "terminal.ansi.bright_black",
+          "brightBlue": "terminal.ansi.bright_blue",
+          "brightCyan": "terminal.ansi.bright_cyan",
+          "brightGreen": "terminal.ansi.bright_green",
+          "brightPurple": "terminal.ansi.bright_magenta",
+          "brightRed": "terminal.ansi.bright_red",
+          "brightWhite": "terminal.ansi.bright_white",
+          "brightYellow": "terminal.ansi.bright_yellow"
+        }
+      }
+    }
+  ]
+}
