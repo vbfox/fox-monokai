@@ -9,8 +9,8 @@
 use std::path::PathBuf;
 
 use generatorlib::replace::{
-    apply_replacements_to_text, apply_text_replacements_to_text, parse_replacements_file,
-    FileReplacementKind,
+    FileReplacementKind, apply_replacements_to_text, apply_text_replacements_to_text,
+    parse_replacements_file,
 };
 
 fn fixtures_dir() -> PathBuf {
@@ -101,8 +101,8 @@ fn test_integration_light_theme_untouched() {
         FileReplacementKind::Text(_) => panic!("expected json kind"),
     };
 
-    let result = apply_replacements_to_text(&source, json_replacements)
-        .expect("apply should succeed");
+    let result =
+        apply_replacements_to_text(&source, json_replacements).expect("apply should succeed");
 
     // The light theme values must be preserved exactly as-is.
     assert!(
@@ -132,8 +132,8 @@ fn test_integration_second_scheme_untouched() {
         FileReplacementKind::Text(_) => panic!("expected json kind"),
     };
 
-    let result = apply_replacements_to_text(&source, json_replacements)
-        .expect("apply should succeed");
+    let result =
+        apply_replacements_to_text(&source, json_replacements).expect("apply should succeed");
 
     // The second scheme (index 1) must not be touched.
     assert!(
@@ -164,8 +164,8 @@ fn test_integration_comments_preserved() {
         FileReplacementKind::Text(_) => panic!("expected json kind"),
     };
 
-    let result = apply_replacements_to_text(&source, json_replacements)
-        .expect("apply should succeed");
+    let result =
+        apply_replacements_to_text(&source, json_replacements).expect("apply should succeed");
 
     // Spot-check that comments from the original source survive in the output.
     assert!(
@@ -202,8 +202,8 @@ fn test_integration_comments_preserved() {
 fn test_integration_json_fixture_produces_json_kind() {
     let replacements_json = read_fixture("replacements_test.json");
 
-    let resolved_files = parse_replacements_file(&replacements_json)
-        .expect("replacements_test.json should parse");
+    let resolved_files =
+        parse_replacements_file(&replacements_json).expect("replacements_test.json should parse");
 
     assert_eq!(resolved_files.len(), 1);
 
@@ -224,7 +224,11 @@ fn test_text_integration_apply_matches_expected() {
     let resolved_files = parse_replacements_file(&replacements_json)
         .expect("replacements_text_test.json should parse without error");
 
-    assert_eq!(resolved_files.len(), 1, "fixture has exactly one file entry");
+    assert_eq!(
+        resolved_files.len(),
+        1,
+        "fixture has exactly one file entry"
+    );
 
     let text_replacements = match &resolved_files[0].kind {
         FileReplacementKind::Text(r) => r,
@@ -285,12 +289,14 @@ fn test_text_integration_unmatched_lines_untouched() {
         FileReplacementKind::Json(_) => panic!("expected text replacements, got json"),
     };
 
-    let result = apply_text_replacements_to_text(&source, text_replacements)
-        .expect("apply should succeed");
+    let result =
+        apply_text_replacements_to_text(&source, text_replacements).expect("apply should succeed");
 
     // Lines not covered by any regex must be preserved verbatim.
     assert!(
-        result.modified.contains("# Fox Monokai ghostty test config"),
+        result
+            .modified
+            .contains("# Fox Monokai ghostty test config"),
         "comment line must be preserved"
     );
     assert!(

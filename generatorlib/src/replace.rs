@@ -242,12 +242,8 @@ fn resolve_text_replacements(
             )
         })?;
 
-        let pattern = Regex::new(pattern_str).map_err(|e| {
-            format!(
-                "Invalid regex pattern '{}': {}",
-                pattern_str, e
-            )
-        })?;
+        let pattern = Regex::new(pattern_str)
+            .map_err(|e| format!("Invalid regex pattern '{}': {}", pattern_str, e))?;
 
         // Validate that the regex has at least one capture group.
         if pattern.captures_len() < 2 {
@@ -395,8 +391,7 @@ pub fn apply_text_replacements_to_text(
                     // Replace only the capture-group span.
                     let start = group.start();
                     let end = group.end();
-                    let new_line =
-                        format!("{}{}{}", &line[..start], rule.value, &line[end..]);
+                    let new_line = format!("{}{}{}", &line[..start], rule.value, &line[end..]);
                     output_lines.push(new_line);
                     total_changes += 1;
                 } else {
@@ -694,8 +689,14 @@ mod tests {
         }]);
 
         let result = apply_replacements_to_text(source, &replacements).unwrap();
-        assert!(result.modified.contains("\"#NEW\""), "value should be updated");
-        assert!(!result.modified.contains("\"#OLD\""), "old value should be gone");
+        assert!(
+            result.modified.contains("\"#NEW\""),
+            "value should be updated"
+        );
+        assert!(
+            !result.modified.contains("\"#OLD\""),
+            "old value should be gone"
+        );
         assert_eq!(result.changes_count, 1);
     }
 
@@ -708,9 +709,18 @@ mod tests {
         }]);
 
         let result = apply_replacements_to_text(source, &replacements).unwrap();
-        assert!(result.modified.contains("\"newkey\""), "new key should be present");
-        assert!(result.modified.contains("\"#AAA\""), "new value should be present");
-        assert!(result.modified.contains("\"existing\""), "existing key should be preserved");
+        assert!(
+            result.modified.contains("\"newkey\""),
+            "new key should be present"
+        );
+        assert!(
+            result.modified.contains("\"#AAA\""),
+            "new value should be present"
+        );
+        assert!(
+            result.modified.contains("\"existing\""),
+            "existing key should be preserved"
+        );
         assert_eq!(result.changes_count, 1);
     }
 
@@ -723,7 +733,10 @@ mod tests {
         }]);
 
         let result = apply_replacements_to_text(source, &replacements).unwrap();
-        assert_eq!(result.changes_count, 0, "idempotent: no changes if value already matches");
+        assert_eq!(
+            result.changes_count, 0,
+            "idempotent: no changes if value already matches"
+        );
         assert_eq!(result.original, result.modified);
     }
 
@@ -741,7 +754,10 @@ mod tests {
         }]);
 
         let result = apply_replacements_to_text(source, &replacements).unwrap();
-        assert!(result.modified.contains("// This is a comment"), "comment must be preserved");
+        assert!(
+            result.modified.contains("// This is a comment"),
+            "comment must be preserved"
+        );
         assert!(result.modified.contains("\"#NEW\""));
     }
 
@@ -759,8 +775,14 @@ mod tests {
         }]);
 
         let result = apply_replacements_to_text(source, &replacements).unwrap();
-        assert!(result.modified.contains("\"#NEW\""), "dark theme fg should be updated");
-        assert!(result.modified.contains("\"#LIGHT\""), "light theme fg should be untouched");
+        assert!(
+            result.modified.contains("\"#NEW\""),
+            "dark theme fg should be updated"
+        );
+        assert!(
+            result.modified.contains("\"#LIGHT\""),
+            "light theme fg should be untouched"
+        );
         assert_eq!(result.changes_count, 1);
     }
 
@@ -774,7 +796,10 @@ mod tests {
 
         let result = apply_replacements_to_text(source, &replacements).unwrap();
         assert!(result.modified.contains("\"#NEW\""));
-        assert!(result.modified.contains("\"#OTHER\""), "second scheme should be untouched");
+        assert!(
+            result.modified.contains("\"#OTHER\""),
+            "second scheme should be untouched"
+        );
     }
 
     #[test]
@@ -823,8 +848,14 @@ mod tests {
         let replacements = make_text_replacements(vec![("^background = (.+)$", "#112233")]);
 
         let result = apply_text_replacements_to_text(source, &replacements).unwrap();
-        assert!(result.modified.contains("# comment"), "comment must be preserved");
-        assert!(result.modified.contains("background = #112233"), "bg must be updated");
+        assert!(
+            result.modified.contains("# comment"),
+            "comment must be preserved"
+        );
+        assert!(
+            result.modified.contains("background = #112233"),
+            "bg must be updated"
+        );
         assert!(
             result.modified.contains("cursor-color = #999999"),
             "unmatched line must be untouched"
@@ -853,8 +884,14 @@ mod tests {
         ]);
 
         let result = apply_text_replacements_to_text(source, &replacements).unwrap();
-        assert!(result.modified.contains("background = #FIRST"), "first rule must win");
-        assert!(!result.modified.contains("#SECOND"), "second rule must not apply");
+        assert!(
+            result.modified.contains("background = #FIRST"),
+            "first rule must win"
+        );
+        assert!(
+            !result.modified.contains("#SECOND"),
+            "second rule must not apply"
+        );
         assert_eq!(result.changes_count, 1);
     }
 
@@ -866,10 +903,16 @@ mod tests {
         let rules = make_text_replacements(vec![("^key = (.+)$", "new")]);
 
         let r1 = apply_text_replacements_to_text(with_newline, &rules).unwrap();
-        assert!(r1.modified.ends_with('\n'), "trailing newline must be preserved");
+        assert!(
+            r1.modified.ends_with('\n'),
+            "trailing newline must be preserved"
+        );
 
         let r2 = apply_text_replacements_to_text(without_newline, &rules).unwrap();
-        assert!(!r2.modified.ends_with('\n'), "no trailing newline must be preserved");
+        assert!(
+            !r2.modified.ends_with('\n'),
+            "no trailing newline must be preserved"
+        );
     }
 
     #[test]
@@ -920,8 +963,14 @@ mod tests {
 
         let result = apply_replacements_to_text(source, json_replacements).unwrap();
 
-        assert!(result.modified.contains("\"#AABBCC\""), "fg should be updated");
-        assert!(result.modified.contains("\"#112233\""), "bg should be appended");
+        assert!(
+            result.modified.contains("\"#AABBCC\""),
+            "fg should be updated"
+        );
+        assert!(
+            result.modified.contains("\"#112233\""),
+            "bg should be appended"
+        );
         assert!(!result.modified.contains("\"#OLD_FG\""), "old value gone");
         assert_eq!(result.changes_count, 2);
     }
@@ -949,10 +998,22 @@ mod tests {
         let source = "# ghostty config\nbackground = #000000\nforeground = #000000\ncursor-color = #F2D5CF\n";
         let result = apply_text_replacements_to_text(source, text_replacements).unwrap();
 
-        assert!(result.modified.contains("background = #303446"), "bg updated");
-        assert!(result.modified.contains("foreground = #C6D0F5"), "fg updated");
-        assert!(result.modified.contains("cursor-color = #F2D5CF"), "cursor untouched");
-        assert!(result.modified.contains("# ghostty config"), "comment preserved");
+        assert!(
+            result.modified.contains("background = #303446"),
+            "bg updated"
+        );
+        assert!(
+            result.modified.contains("foreground = #C6D0F5"),
+            "fg updated"
+        );
+        assert!(
+            result.modified.contains("cursor-color = #F2D5CF"),
+            "cursor untouched"
+        );
+        assert!(
+            result.modified.contains("# ghostty config"),
+            "comment preserved"
+        );
         assert_eq!(result.changes_count, 2);
     }
 }

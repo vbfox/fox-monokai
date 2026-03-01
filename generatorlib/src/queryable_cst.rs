@@ -21,11 +21,13 @@
 //!   `CstStringLit` that displays as `"dark"`) and then calls `PartialEq` on
 //!   the current element — whose `Display` is also `"dark"`. Both sides match.
 //!
-//! * `as_str` returns `None`. The jsonpath-rust engine compares string values
-//!   exclusively through `PartialEq` after converting literals via `From<&str>`,
-//!   so returning `None` here is safe for all supported query patterns.
+//! * `as_str` returns the decoded string value for string literals (e.g.
+//!   `"hello"` → `Some("hello")`), and `None` for all other node kinds.
+//!   The decoded value is cached in a `OnceCell` so the returned `&str` can
+//!   borrow from `&self`.
 
 use std::cell::OnceCell;
+use std::collections::HashMap;
 use std::fmt;
 
 use jsonc_parser::ParseOptions;
@@ -38,11 +40,17 @@ use jsonpath_rust::query::queryable::Queryable;
 #[derive(Clone, Debug)]
 pub struct QueryableCstNode {
     node: CstNode,
+
     /// Lazily-populated cache for `as_array` — lets us return `&Vec<Self>`.
-    array_children: OnceCell<Vec<QueryableCstNode>>,
+    array_children: OnceCell<Option<Vec<QueryableCstNode>>>,
+
     /// Lazily-populated cache for `as_object` / `get` — lets us return
     /// references into the owned key strings and child nodes.
-    object_children: OnceCell<Vec<(String, QueryableCstNode)>>,
+    object_children: OnceCell<Option<HashMap<String, QueryableCstNode>>>,
+
+    /// Lazily-populated cache for `as_str` — lets us return `&str` that
+    /// borrows from `&self` rather than a temporary `String`.
+    string_value: OnceCell<Option<String>>,
 }
 
 impl QueryableCstNode {
@@ -52,12 +60,57 @@ impl QueryableCstNode {
             node,
             array_children: OnceCell::new(),
             object_children: OnceCell::new(),
+            string_value: OnceCell::new(),
         }
     }
 
     /// Borrow the inner `CstNode`.
     pub fn inner(&self) -> &CstNode {
         &self.node
+    }
+
+    fn build_object_children(&self) -> Option<HashMap<String, QueryableCstNode>> {
+        let Some(CstNode::Container(CstContainerNode::Object(obj))) = self.effective_node() else {
+            return None;
+        };
+
+        let map = obj
+            .properties()
+            .into_iter()
+            .filter_map(|prop| {
+                let key = prop.name()?.decoded_value().ok()?;
+                let value_node = prop.value()?;
+                Some((key, QueryableCstNode::new(value_node)))
+            })
+            .collect();
+        Some(map)
+    }
+
+    fn get_object_children(&self) -> Option<&HashMap<String, QueryableCstNode>> {
+        self.object_children
+            .get_or_init(|| self.build_object_children())
+            .as_ref()
+    }
+
+    /// Create a new [`Vec`] of [`QueryableCstNode`] for each element of the array, or `None` if this node is not an
+    /// array.
+    fn build_array_children(&self) -> Option<Vec<QueryableCstNode>> {
+        let Some(CstNode::Container(CstContainerNode::Array(arr))) = self.effective_node() else {
+            return None;
+        };
+
+        let elements = arr
+            .elements()
+            .into_iter()
+            .map(QueryableCstNode::new)
+            .collect();
+        Some(elements)
+    }
+
+    fn get_array_children(&self) -> Option<&Vec<QueryableCstNode>> {
+        self.array_children
+            .get_or_init(|| self.build_array_children())
+            .as_ref()
     }
 
     /// If this node is an `ObjectProp`, resolve to the prop's value node;
@@ -83,7 +136,7 @@ impl PartialEq for QueryableCstNode {
 
 impl fmt::Display for QueryableCstNode {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{}", self.node)
+        self.node.fmt(f)
     }
 }
 
@@ -165,50 +218,29 @@ impl Queryable for QueryableCstNode {
             .or_else(|| key.strip_prefix('"').and_then(|s| s.strip_suffix('"')))
             .unwrap_or(key);
 
-        let effective = self.effective_node()?;
-        match effective {
-            CstNode::Container(CstContainerNode::Object(obj)) => {
-                obj.get(key)?; // verify the key actually exists before touching the cache
-                let children = self
-                    .object_children
-                    .get_or_init(|| build_object_children(&self.node));
-                children.iter().find(|(k, _)| k == key).map(|(_, v)| v)
-            }
-            _ => None,
-        }
+        self.get_object_children()?.get(key)
     }
 
     fn as_array(&self) -> Option<&Vec<Self>> {
-        let effective = self.effective_node()?;
-        match effective {
-            CstNode::Container(CstContainerNode::Array(_)) => Some(
-                self.array_children
-                    .get_or_init(|| build_array_children(&self.node)),
-            ),
-            _ => None,
-        }
+        self.get_array_children()
     }
 
     fn as_object(&self) -> Option<Vec<(&str, &Self)>> {
-        let effective = self.effective_node()?;
-        match effective {
-            CstNode::Container(CstContainerNode::Object(_)) => {
-                let children = self
-                    .object_children
-                    .get_or_init(|| build_object_children(&self.node));
-                Some(children.iter().map(|(k, v)| (k.as_str(), v)).collect())
-            }
-            _ => None,
-        }
+        let children = self
+            .get_object_children()?
+            .iter()
+            .map(|(k, v)| (k.as_str(), v))
+            .collect();
+        Some(children)
     }
 
-    /// Always returns `None`.
-    ///
-    /// The jsonpath-rust filter engine compares string values exclusively via
-    /// `PartialEq` (after converting literals through `From<&str>`), so
-    /// returning `None` here does not affect correctness of any supported query.
     fn as_str(&self) -> Option<&str> {
-        None
+        self.string_value
+            .get_or_init(|| match self.effective_node()? {
+                CstNode::Leaf(CstLeafNode::StringLit(s)) => s.decoded_value().ok(),
+                _ => None,
+            })
+            .as_deref()
     }
 
     fn as_i64(&self) -> Option<i64> {
@@ -240,51 +272,6 @@ impl Queryable for QueryableCstNode {
 // `JsonPath` is not a blanket impl — it must be declared explicitly for every
 // type that implements `Queryable`. All methods have default implementations.
 impl JsonPath for QueryableCstNode {}
-
-// ─── Child-cache builders ─────────────────────────────────────────────────────
-
-fn effective_node_of(node: &CstNode) -> Option<CstNode> {
-    match node {
-        CstNode::Container(CstContainerNode::ObjectProp(prop)) => prop.value(),
-        other => Some(other.clone()),
-    }
-}
-
-fn build_array_children(node: &CstNode) -> Vec<QueryableCstNode> {
-    let effective = match effective_node_of(node) {
-        Some(n) => n,
-        None => return Vec::new(),
-    };
-    match effective {
-        CstNode::Container(CstContainerNode::Array(arr)) => arr
-            .elements()
-            .into_iter()
-            .map(QueryableCstNode::new)
-            .collect(),
-        _ => Vec::new(),
-    }
-}
-
-fn build_object_children(node: &CstNode) -> Vec<(String, QueryableCstNode)> {
-    let effective = match effective_node_of(node) {
-        Some(n) => n,
-        None => return Vec::new(),
-    };
-    match effective {
-        CstNode::Container(CstContainerNode::Object(obj)) => obj
-            .properties()
-            .into_iter()
-            .filter_map(|prop| {
-                let key = prop.name()?.decoded_value().ok()?;
-                let value_node = prop.value()?;
-                Some((key, QueryableCstNode::new(value_node)))
-            })
-            .collect(),
-        _ => Vec::new(),
-    }
-}
-
-// ─── Tests ───────────────────────────────────────────────────────────────────
 
 #[cfg(test)]
 mod tests {
@@ -401,6 +388,20 @@ mod tests {
     // ── as_bool / as_i64 / as_f64 ────────────────────────────────────────────
 
     #[test]
+    fn test_as_str() {
+        assert_eq!(parse_node(r#""hello""#).as_str(), Some("hello"));
+        assert_eq!(parse_node(r#""hello world""#).as_str(), Some("hello world"));
+        assert_eq!(parse_node(r#""hello\t\\world""#).as_str(), Some("hello\t\\world"));
+        assert_eq!(parse_node("42").as_str(), None);
+        assert_eq!(parse_node("3.14").as_str(), None);
+        assert_eq!(parse_node("true").as_str(), None);
+        assert_eq!(parse_node("false").as_str(), None);
+        assert_eq!(parse_node("null").as_str(), None);
+        assert_eq!(parse_node(r#"[1, 2]"#).as_str(), None);
+        assert_eq!(parse_node(r#"{"a": 1}"#).as_str(), None);
+    }
+
+    #[test]
     fn test_as_bool() {
         assert_eq!(parse_node("true").as_bool(), Some(true));
         assert_eq!(parse_node("false").as_bool(), Some(false));
@@ -422,14 +423,6 @@ mod tests {
         assert!((v - 3.14f64).abs() < 1e-9);
         assert!(parse_node("true").as_f64().is_none());
         assert!(parse_node("\"x\"").as_f64().is_none());
-    }
-
-    // ── as_str ───────────────────────────────────────────────────────────────
-
-    #[test]
-    fn test_as_str_returns_none() {
-        // By design — see module-level doc comment.
-        assert!(parse_node("\"hello\"").as_str().is_none());
     }
 
     // ── From<T> conversions ──────────────────────────────────────────────────
