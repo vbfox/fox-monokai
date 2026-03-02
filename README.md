@@ -9,7 +9,7 @@ A [Monokai][monokaipro] theme, inspired by the [One Monokai Theme][onemonokai] f
 
 - Windows Terminal
 - Ghostty
-- [Zed](fox-monokai-zed/README.md)
+- [Zed](zed/README.md)
 
 ## Checkout
 

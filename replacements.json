@@ -25,7 +25,7 @@
   "files": [
     {
       "format": "json",
-      "path": "fox-monokai-zed/themes/FoxMonokai.json",
+      "path": "zed/themes/FoxMonokai.json",
       "replacements": {
         "$.themes[?(@.appearance == \"dark\")].style": {
           "terminal.foreground": "terminal.foreground",
