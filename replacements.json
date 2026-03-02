@@ -1,6 +1,8 @@
 {
   "variables": {
-    "terminal.foreground": "#abb2bf",
+    "cursor.background": "#3E4451",
+    "cursor.foreground": "#F8F8F0",
+    "terminal.foreground": "#ABB2BF",
     "terminal.bright_foreground": "#FCFCFA",
     "terminal.background": "#282C34",
     "terminal.ansi.black": "#403E41",
@@ -45,6 +47,10 @@
           "terminal.ansi.bright_cyan": "terminal.ansi.bright_cyan",
           "terminal.ansi.white": "terminal.ansi.white",
           "terminal.ansi.bright_white": "terminal.ansi.bright_white"
+        },
+        "$.themes[?(@.appearance == \"dark\")].style.players[0]": {
+          "cursor": "cursor.foreground",
+          "selection": "cursor.background"
         }
       }
     },
@@ -83,7 +89,25 @@
       "format": "text",
       "path": "ghostty",
       "replacements": {
-        "^background = (.+)$": "terminal.background"
+        "^background = (.+)$": "terminal.background",
+        "^foreground = (.+)$": "terminal.foreground",
+        "^selection-background = (.+)$": "cursor.background",
+        "^palette = 0=(.+)$": "terminal.ansi.black",
+        "^palette = 1=(.+)$": "terminal.ansi.red",
+        "^palette = 2=(.+)$": "terminal.ansi.green",
+        "^palette = 3=(.+)$": "terminal.ansi.yellow",
+        "^palette = 4=(.+)$": "terminal.ansi.blue",
+        "^palette = 5=(.+)$": "terminal.ansi.magenta",
+        "^palette = 6=(.+)$": "terminal.ansi.cyan",
+        "^palette = 7=(.+)$": "terminal.ansi.white",
+        "^palette = 8=(.+)$": "terminal.ansi.bright_black",
+        "^palette = 9=(.+)$": "terminal.ansi.bright_red",
+        "^palette = 10=(.+)$": "terminal.ansi.bright_green",
+        "^palette = 11=(.+)$": "terminal.ansi.bright_yellow",
+        "^palette = 12=(.+)$": "terminal.ansi.bright_blue",
+        "^palette = 13=(.+)$": "terminal.ansi.bright_magenta",
+        "^palette = 14=(.+)$": "terminal.ansi.bright_cyan",
+        "^palette = 15=(.+)$": "terminal.ansi.bright_white"
       }
     }
   ]
