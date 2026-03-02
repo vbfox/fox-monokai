@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use clap::{Parser, Subcommand};
 use generatorlib::json_format_colors;
-use generatorlib::replace;
+use generatorlib::replacement;
 
 #[derive(Parser)]
 #[command(
@@ -47,7 +47,7 @@ fn main() {
             generate_zed();
         }
         Command::Replace { file, write } => {
-            if let Err(e) = replace::run_replace(&file, write) {
+            if let Err(e) = replacement::run_replace(&file, write) {
                 eprintln!("Error: {}", e);
                 std::process::exit(1);
             }

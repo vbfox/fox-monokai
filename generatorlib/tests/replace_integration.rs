@@ -8,7 +8,7 @@
 
 use std::path::PathBuf;
 
-use generatorlib::replace::{
+use generatorlib::replacement::{
     FileReplacementKind, apply_replacements_to_text, apply_text_replacements_to_text,
     parse_replacements_file,
 };
