@@ -59,8 +59,8 @@
       "path": "WindowsTerminal.json",
       "replacements": {
         "$.schemes[0]": {
-          "cursorColor": "terminal.foreground",
-          "selectionBackground": "terminal.bright_foreground",
+          "cursorColor": "cursor.foreground",
+          "selectionBackground": "cursor.background",
 
           "background": "terminal.background",
           "foreground": "terminal.foreground",

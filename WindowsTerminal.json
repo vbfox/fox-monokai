@@ -3,8 +3,8 @@
     {
       "name": "Fox Monokai",
 
-      "cursorColor": "#ABB2BF",
-      "selectionBackground": "#FCFCFA",
+      "cursorColor": "#F8F8F0",
+      "selectionBackground": "#3E4451",
 
       "background": "#282C34",
       "foreground": "#ABB2BF",
