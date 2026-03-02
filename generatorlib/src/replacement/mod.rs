@@ -11,10 +11,10 @@
 //!   replacement rule is a regex (key) whose **first capture group** is
 //!   replaced with the resolved color value.
 
- mod raw_types;
- mod apply;
- mod parse;
- mod types;
+mod apply;
+mod parse;
+mod raw_types;
+mod types;
 
 pub use raw_types::RawReplacementsFile;
 

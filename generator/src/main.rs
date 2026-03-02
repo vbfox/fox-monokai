@@ -67,10 +67,7 @@ fn generate_zed() {
         .parent()
         .expect("generator crate should have a parent directory");
 
-    let input_path = repo_root
-        .join("zed")
-        .join("themes")
-        .join("FoxMonokai.json");
+    let input_path = repo_root.join("zed").join("themes").join("FoxMonokai.json");
 
     let output_path = input_path.clone();
 

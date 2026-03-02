@@ -189,7 +189,10 @@ mod tests {
     fn test_parse_json_format_minimal() {
         let raw = raw_file(
             &[("fg", "#FFFFFF")],
-            vec![raw_json_file("some.json", json!({ "$.style": { "foreground": "fg" } }))],
+            vec![raw_json_file(
+                "some.json",
+                json!({ "$.style": { "foreground": "fg" } }),
+            )],
         );
 
         let parsed = parse_replacements_file(&raw).unwrap();
@@ -233,7 +236,10 @@ mod tests {
     fn test_parse_json_unknown_variable() {
         let raw = raw_file(
             &[],
-            vec![raw_json_file("x.json", json!({ "$.a": { "k": "no_such_var" } }))],
+            vec![raw_json_file(
+                "x.json",
+                json!({ "$.a": { "k": "no_such_var" } }),
+            )],
         );
         let err = parse_replacements_file(&raw).unwrap_err();
         assert!(
@@ -256,7 +262,10 @@ mod tests {
     fn test_parse_json_non_object_path_value_is_error() {
         let raw = raw_file(
             &[("fg", "#FFFFFF")],
-            vec![raw_json_file("x.json", json!({ "$.style": "not an object" }))],
+            vec![raw_json_file(
+                "x.json",
+                json!({ "$.style": "not an object" }),
+            )],
         );
         let err = parse_replacements_file(&raw).unwrap_err();
         assert!(err.to_string().contains("$.style"));
@@ -268,7 +277,10 @@ mod tests {
     fn test_parse_text_format_minimal() {
         let raw = raw_file(
             &[("bg", "#112233")],
-            vec![raw_text_file("config.txt", json!({ "^background = (.+)$": "bg" }))],
+            vec![raw_text_file(
+                "config.txt",
+                json!({ "^background = (.+)$": "bg" }),
+            )],
         );
 
         let parsed = parse_replacements_file(&raw).unwrap();
@@ -289,7 +301,10 @@ mod tests {
     fn test_parse_text_unknown_variable() {
         let raw = raw_file(
             &[],
-            vec![raw_text_file("config.txt", json!({ "^bg = (.+)$": "no_such_var" }))],
+            vec![raw_text_file(
+                "config.txt",
+                json!({ "^bg = (.+)$": "no_such_var" }),
+            )],
         );
         let err = parse_replacements_file(&raw).unwrap_err();
         assert!(
@@ -302,7 +317,10 @@ mod tests {
     fn test_parse_text_invalid_regex() {
         let raw = raw_file(
             &[("bg", "#112233")],
-            vec![raw_text_file("config.txt", json!({ "[invalid(regex": "bg" }))],
+            vec![raw_text_file(
+                "config.txt",
+                json!({ "[invalid(regex": "bg" }),
+            )],
         );
         let err = parse_replacements_file(&raw).unwrap_err();
         assert!(
@@ -316,7 +334,10 @@ mod tests {
     fn test_parse_text_regex_without_capture_group_is_error() {
         let raw = raw_file(
             &[("bg", "#112233")],
-            vec![raw_text_file("config.txt", json!({ "^background = .+$": "bg" }))],
+            vec![raw_text_file(
+                "config.txt",
+                json!({ "^background = .+$": "bg" }),
+            )],
         );
         let err = parse_replacements_file(&raw).unwrap_err();
         assert!(

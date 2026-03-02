@@ -51,9 +51,9 @@ fn resolve_variable(
     variables: &std::collections::HashMap<String, String>,
     var_name: &str,
 ) -> Result<String, Box<dyn std::error::Error>> {
-    let raw = variables.get(var_name).ok_or_else(|| {
-        format!("Variable '{}' not found in variables map", var_name)
-    })?;
+    let raw = variables
+        .get(var_name)
+        .ok_or_else(|| format!("Variable '{}' not found in variables map", var_name))?;
     Ok(format_color(raw).unwrap_or_else(|| raw.clone()))
 }
 
@@ -346,8 +346,14 @@ mod tests {
         let replacements = make_json_replacements(vec![("$.style", vec![("color", "#NEW")])]);
 
         let result = apply_json_replacements(source, &replacements).unwrap();
-        assert!(result.modified.contains("\"#NEW\""), "value should be updated");
-        assert!(!result.modified.contains("\"#OLD\""), "old value should be gone");
+        assert!(
+            result.modified.contains("\"#NEW\""),
+            "value should be updated"
+        );
+        assert!(
+            !result.modified.contains("\"#OLD\""),
+            "old value should be gone"
+        );
         assert_eq!(result.changes_count, 1);
     }
 
@@ -357,9 +363,18 @@ mod tests {
         let replacements = make_json_replacements(vec![("$.style", vec![("newkey", "#AAAAAA")])]);
 
         let result = apply_json_replacements(source, &replacements).unwrap();
-        assert!(result.modified.contains("\"newkey\""), "new key should be present");
-        assert!(result.modified.contains("\"#AAAAAA\""), "new value should be present");
-        assert!(result.modified.contains("\"existing\""), "existing key should be preserved");
+        assert!(
+            result.modified.contains("\"newkey\""),
+            "new key should be present"
+        );
+        assert!(
+            result.modified.contains("\"#AAAAAA\""),
+            "new value should be present"
+        );
+        assert!(
+            result.modified.contains("\"existing\""),
+            "existing key should be preserved"
+        );
         assert_eq!(result.changes_count, 1);
     }
 
@@ -369,7 +384,10 @@ mod tests {
         let replacements = make_json_replacements(vec![("$.style", vec![("color", "#SAME")])]);
 
         let result = apply_json_replacements(source, &replacements).unwrap();
-        assert_eq!(result.changes_count, 0, "idempotent: no changes if value already matches");
+        assert_eq!(
+            result.changes_count, 0,
+            "idempotent: no changes if value already matches"
+        );
         assert_eq!(result.original, result.modified);
     }
 
@@ -384,7 +402,10 @@ mod tests {
         let replacements = make_json_replacements(vec![("$.style", vec![("color", "#NEW")])]);
 
         let result = apply_json_replacements(source, &replacements).unwrap();
-        assert!(result.modified.contains("// This is a comment"), "comment must be preserved");
+        assert!(
+            result.modified.contains("// This is a comment"),
+            "comment must be preserved"
+        );
         assert!(result.modified.contains("\"#NEW\""));
     }
 
@@ -402,29 +423,39 @@ mod tests {
         )]);
 
         let result = apply_json_replacements(source, &replacements).unwrap();
-        assert!(result.modified.contains("\"#NEW\""), "dark theme fg should be updated");
-        assert!(result.modified.contains("\"#LIGHT\""), "light theme fg should be untouched");
+        assert!(
+            result.modified.contains("\"#NEW\""),
+            "dark theme fg should be updated"
+        );
+        assert!(
+            result.modified.contains("\"#LIGHT\""),
+            "light theme fg should be untouched"
+        );
         assert_eq!(result.changes_count, 1);
     }
 
     #[test]
     fn test_apply_json_array_index_path() {
         let source = r##"{"schemes": [{"bg": "#OLD", "fg": "#FG"}, {"bg": "#OTHER"}]}"##;
-        let replacements =
-            make_json_replacements(vec![("$.schemes[0]", vec![("bg", "#NEW")])]);
+        let replacements = make_json_replacements(vec![("$.schemes[0]", vec![("bg", "#NEW")])]);
 
         let result = apply_json_replacements(source, &replacements).unwrap();
         assert!(result.modified.contains("\"#NEW\""));
-        assert!(result.modified.contains("\"#OTHER\""), "second scheme should be untouched");
+        assert!(
+            result.modified.contains("\"#OTHER\""),
+            "second scheme should be untouched"
+        );
     }
 
     #[test]
     fn test_apply_json_returns_error_for_non_object_match() {
         let source = r#"{"items": ["a", "b"]}"#;
-        let replacements =
-            make_json_replacements(vec![("$.items[0]", vec![("key", "val")])]);
+        let replacements = make_json_replacements(vec![("$.items[0]", vec![("key", "val")])]);
         let err = apply_json_replacements(source, &replacements).unwrap_err();
-        assert!(err.to_string().contains("non-object"), "should error on non-object match");
+        assert!(
+            err.to_string().contains("non-object"),
+            "should error on non-object match"
+        );
     }
 
     #[test]
@@ -443,7 +474,10 @@ mod tests {
 
         let result = apply_json_replacements(source, &replacements).unwrap();
         // #abc expands to #AABBCC
-        assert!(result.modified.contains("\"#AABBCC\""), "color should be expanded and uppercased");
+        assert!(
+            result.modified.contains("\"#AABBCC\""),
+            "color should be expanded and uppercased"
+        );
         assert_eq!(result.changes_count, 1);
     }
 
@@ -493,8 +527,14 @@ mod tests {
         let replacements = make_text_replacements(vec![("^background = (.+)$", "#112233")]);
 
         let result = apply_text_replacements(source, &replacements).unwrap();
-        assert!(result.modified.contains("# comment"), "comment must be preserved");
-        assert!(result.modified.contains("background = #112233"), "bg must be updated");
+        assert!(
+            result.modified.contains("# comment"),
+            "comment must be preserved"
+        );
+        assert!(
+            result.modified.contains("background = #112233"),
+            "bg must be updated"
+        );
         assert!(
             result.modified.contains("cursor-color = #999999"),
             "unmatched line must be untouched"
@@ -521,8 +561,14 @@ mod tests {
         ]);
 
         let result = apply_text_replacements(source, &replacements).unwrap();
-        assert!(result.modified.contains("background = #FIRST"), "first rule must win");
-        assert!(!result.modified.contains("#SECOND"), "second rule must not apply");
+        assert!(
+            result.modified.contains("background = #FIRST"),
+            "first rule must win"
+        );
+        assert!(
+            !result.modified.contains("#SECOND"),
+            "second rule must not apply"
+        );
         assert_eq!(result.changes_count, 1);
     }
 
@@ -533,10 +579,16 @@ mod tests {
         let rules = make_text_replacements(vec![("^key = (.+)$", "new")]);
 
         let r1 = apply_text_replacements(with_newline, &rules).unwrap();
-        assert!(r1.modified.ends_with('\n'), "trailing newline must be preserved");
+        assert!(
+            r1.modified.ends_with('\n'),
+            "trailing newline must be preserved"
+        );
 
         let r2 = apply_text_replacements(without_newline, &rules).unwrap();
-        assert!(!r2.modified.ends_with('\n'), "no trailing newline must be preserved");
+        assert!(
+            !r2.modified.ends_with('\n'),
+            "no trailing newline must be preserved"
+        );
     }
 
     #[test]
@@ -642,8 +694,14 @@ mod tests {
 
         let result = apply_replacements(source, &parsed[0].kind).unwrap();
 
-        assert!(result.modified.contains("\"#AABBCC\""), "fg should be updated");
-        assert!(result.modified.contains("\"#112233\""), "bg should be appended");
+        assert!(
+            result.modified.contains("\"#AABBCC\""),
+            "fg should be updated"
+        );
+        assert!(
+            result.modified.contains("\"#112233\""),
+            "bg should be appended"
+        );
         assert!(!result.modified.contains("\"#OLD_FG\""), "old value gone");
         assert_eq!(result.changes_count, 2);
     }
@@ -667,14 +725,25 @@ mod tests {
         let raw: RawReplacementsFile = serde_json::from_str(&replacements_json).unwrap();
         let parsed = parse_replacements_file(&raw).unwrap();
 
-        let source =
-            "# ghostty config\nbackground = #000000\nforeground = #000000\ncursor-color = #F2D5CF\n";
+        let source = "# ghostty config\nbackground = #000000\nforeground = #000000\ncursor-color = #F2D5CF\n";
         let result = apply_replacements(source, &parsed[0].kind).unwrap();
 
-        assert!(result.modified.contains("background = #303446"), "bg updated");
-        assert!(result.modified.contains("foreground = #C6D0F5"), "fg updated");
-        assert!(result.modified.contains("cursor-color = #F2D5CF"), "cursor untouched");
-        assert!(result.modified.contains("# ghostty config"), "comment preserved");
+        assert!(
+            result.modified.contains("background = #303446"),
+            "bg updated"
+        );
+        assert!(
+            result.modified.contains("foreground = #C6D0F5"),
+            "fg updated"
+        );
+        assert!(
+            result.modified.contains("cursor-color = #F2D5CF"),
+            "cursor untouched"
+        );
+        assert!(
+            result.modified.contains("# ghostty config"),
+            "comment preserved"
+        );
         assert_eq!(result.changes_count, 2);
     }
 }

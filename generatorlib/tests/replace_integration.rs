@@ -18,7 +18,7 @@ fn fixtures_dir() -> PathBuf {
 
 fn read_fixture(folder: impl AsRef<Path>, name: impl AsRef<Path>) -> String {
     let folder = folder.as_ref();
-    let name= name.as_ref();
+    let name = name.as_ref();
     let path = fixtures_dir().join(folder).join(name);
     std::fs::read_to_string(&path)
         .unwrap_or_else(|e| panic!("Failed to read fixture '{:?}/{:?}': {}", folder, name, e))
@@ -27,8 +27,12 @@ fn read_fixture(folder: impl AsRef<Path>, name: impl AsRef<Path>) -> String {
 fn load_replacements(folder: impl AsRef<Path>) -> RawReplacementsFile {
     let folder = folder.as_ref();
     let content = read_fixture(folder, "replacements.json");
-    serde_json::from_str(&content)
-        .unwrap_or_else(|e| panic!("Failed to deserialise '{:?}/replacements.json': {}", folder, e))
+    serde_json::from_str(&content).unwrap_or_else(|e| {
+        panic!(
+            "Failed to deserialise '{:?}/replacements.json': {}",
+            folder, e
+        )
+    })
 }
 
 macro_rules! snap {
@@ -49,8 +53,12 @@ fn apply_fixture(name: impl AsRef<Path>) {
 
     for f in &parsed {
         let source = read_fixture(name, &f.path);
-        let result = apply_replacements(&source, &f.kind)
-            .unwrap_or_else(|e| panic!("Failed to apply replacements to '{:?}/{}': {}", name, &f.path,e));
+        let result = apply_replacements(&source, &f.kind).unwrap_or_else(|e| {
+            panic!(
+                "Failed to apply replacements to '{:?}/{}': {}",
+                name, &f.path, e
+            )
+        });
         snap!(name, f.path.as_str(), result.modified);
     }
 }
@@ -70,12 +78,14 @@ fn json_idempotent() {
     let parsed = parse_replacements_file(&raw)
         .expect("json_replace/replacements.json should parse without error");
 
-    let first = apply_replacements(&source, &parsed[0].kind)
-        .expect("first apply should succeed");
-    let second = apply_replacements(&first.modified, &parsed[0].kind)
-        .expect("second apply should succeed");
+    let first = apply_replacements(&source, &parsed[0].kind).expect("first apply should succeed");
+    let second =
+        apply_replacements(&first.modified, &parsed[0].kind).expect("second apply should succeed");
 
-    assert_eq!(first.modified, second.modified, "Applying the same replacements twice should produce the same result");
+    assert_eq!(
+        first.modified, second.modified,
+        "Applying the same replacements twice should produce the same result"
+    );
 }
 
 // ── Text format integration tests ─────────────────────────────────────────────
@@ -93,10 +103,12 @@ fn text_idempotent() {
     let parsed = parse_replacements_file(&raw)
         .expect("text_replace/replacements.json should parse without error");
 
-    let first = apply_replacements(&source, &parsed[0].kind)
-        .expect("first apply should succeed");
-    let second = apply_replacements(&first.modified, &parsed[0].kind)
-        .expect("second apply should succeed");
+    let first = apply_replacements(&source, &parsed[0].kind).expect("first apply should succeed");
+    let second =
+        apply_replacements(&first.modified, &parsed[0].kind).expect("second apply should succeed");
 
-    assert_eq!(first.modified, second.modified, "Applying the same replacements twice should produce the same result");
+    assert_eq!(
+        first.modified, second.modified,
+        "Applying the same replacements twice should produce the same result"
+    );
 }
