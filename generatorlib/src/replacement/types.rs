@@ -1,49 +1,53 @@
-//! In-memory representation types for resolved replacements.
-//!
-//! These types are produced by the parsing/resolution step (see [`super::parse`])
-//! and consumed by the apply step (see [`super::apply`]).  They are all public
-//! so that callers can inspect or construct them directly in tests.
+//! Types for the replacements JSON file.
+
+use std::collections::HashMap;
 
 use regex::Regex;
 
 // ─── JSON replacement types ───────────────────────────────────────────────────
 
-/// Resolved replacements for a JSON-format file.
+/// Parsed replacements for a JSON-format file.
 ///
-/// Each entry targets a JSON-path expression and carries the concrete
-/// key→value pairs (variable names already resolved to color strings).
+/// Carries the full variables map so that values can be resolved and formatted
+/// at apply time.
 #[derive(Debug)]
 pub struct JsonReplacements {
-    pub entries: Vec<ResolvedReplacement>,
+    /// The variable definitions from the top-level replacements file.
+    pub variables: HashMap<String, String>,
+    pub entries: Vec<JsonReplacement>,
 }
 
-/// A single resolved JSON replacement: a JSON-path pointing at an object, and
-/// the concrete key→value pairs (variable names already resolved to color
-/// strings).
+/// A single parsed JSON replacement: a JSON-path pointing at an object, and
+/// the key → variable-name pairs to apply there.
 #[derive(Debug)]
-pub struct ResolvedReplacement {
+pub struct JsonReplacement {
     pub json_path: String,
-    pub changes: Vec<(String, String)>, // (json-key, resolved color value)
+    /// `(json-key, variable-name)` — the variable name is resolved at apply
+    /// time, not during parsing.
+    pub changes: Vec<(String, String)>,
 }
 
 // ─── Text replacement types ───────────────────────────────────────────────────
 
-/// Resolved replacements for a text-format file.
+/// Parsed replacements for a text-format file.
 ///
-/// Each rule is a compiled regex whose first capture group is replaced with
-/// the resolved color value.
+/// Carries the full variables map so that values can be resolved and formatted
+/// at apply time.
 #[derive(Debug)]
 pub struct TextReplacements {
+    /// The variable definitions from the top-level replacements file.
+    pub variables: HashMap<String, String>,
     pub rules: Vec<TextRule>,
 }
 
-/// A single resolved text replacement rule.
+/// A single parsed text replacement rule.
 #[derive(Debug)]
 pub struct TextRule {
     /// The compiled regex.  The first capture group marks the span to replace.
     pub pattern: Regex,
-    /// The resolved replacement value (e.g. a normalized color string).
-    pub value: String,
+    /// The variable *name* whose value will be looked up and formatted at
+    /// apply time.
+    pub variable: String,
 }
 
 // ─── Discriminated union ──────────────────────────────────────────────────────
@@ -55,9 +59,9 @@ pub enum FileReplacementKind {
     Text(TextReplacements),
 }
 
-/// Fully resolved replacement specification for a single output file.
+/// Parsed replacement specification for a single output file.
 #[derive(Debug)]
-pub struct ResolvedFileReplacements {
+pub struct ParsedFileReplacements {
     pub path: String,
     pub kind: FileReplacementKind,
 }

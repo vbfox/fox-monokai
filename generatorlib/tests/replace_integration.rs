@@ -1,16 +1,17 @@
 //! Integration tests for the `replace` command.
 //!
 //! These tests exercise the full pipeline:
-//!   1. Parse a replacements fixture JSON file
-//!   2. Apply the resolved replacements to the target file
-//!   3. Compare the output byte-for-byte with the expected fixture
-//!   4. Verify idempotency (applying again produces no further changes)
+//!   1. Deserialise a replacements fixture JSON file into a `RawReplacementsFile`
+//!   2. Parse it into the in-memory representation
+//!   3. Apply the resolved replacements to the target file
+//!   4. Compare the output byte-for-byte with the expected fixture
+//!   5. Verify idempotency (applying again produces no further changes)
 
 use std::path::PathBuf;
 
 use generatorlib::replacement::{
-    FileReplacementKind, apply_replacements_to_text, apply_text_replacements_to_text,
-    parse_replacements_file,
+    FileReplacementKind, RawReplacementsFile, apply_replacements_to_text,
+    apply_text_replacements_to_text, parse_replacements_file,
 };
 
 fn fixtures_dir() -> PathBuf {
@@ -24,24 +25,26 @@ fn read_fixture(name: &str) -> String {
         .unwrap_or_else(|e| panic!("Failed to read fixture '{}': {}", name, e))
 }
 
+fn load_fixture(name: &str) -> RawReplacementsFile {
+    let content = read_fixture(name);
+    serde_json::from_str(&content)
+        .unwrap_or_else(|e| panic!("Failed to deserialise fixture '{}': {}", name, e))
+}
+
 // ── JSON format integration tests ─────────────────────────────────────────────
 
 #[test]
 fn test_integration_apply_matches_expected() {
-    let replacements_json = read_fixture("replacements_test.json");
+    let raw = load_fixture("replacements_test.json");
     let source = read_fixture("target_test.jsonc");
     let expected = read_fixture("target_test_expected.jsonc");
 
-    let resolved_files = parse_replacements_file(&replacements_json)
+    let parsed = parse_replacements_file(&raw)
         .expect("replacements_test.json should parse without error");
 
-    assert_eq!(
-        resolved_files.len(),
-        1,
-        "fixture has exactly one file entry"
-    );
+    assert_eq!(parsed.len(), 1, "fixture has exactly one file entry");
 
-    let json_replacements = match &resolved_files[0].kind {
+    let json_replacements = match &parsed[0].kind {
         FileReplacementKind::Json(r) => r,
         FileReplacementKind::Text(_) => panic!("expected json kind for json fixture"),
     };
@@ -53,7 +56,6 @@ fn test_integration_apply_matches_expected() {
         result.has_changes(),
         "expected some changes to be applied (the source has intentionally wrong/missing values)"
     );
-
     assert_eq!(
         result.modified, expected,
         "modified output does not match expected fixture.\n\
@@ -63,13 +65,13 @@ fn test_integration_apply_matches_expected() {
 
 #[test]
 fn test_integration_idempotent() {
-    let replacements_json = read_fixture("replacements_test.json");
+    let raw = load_fixture("replacements_test.json");
     let expected = read_fixture("target_test_expected.jsonc");
 
-    let resolved_files = parse_replacements_file(&replacements_json)
+    let parsed = parse_replacements_file(&raw)
         .expect("replacements_test.json should parse without error");
 
-    let json_replacements = match &resolved_files[0].kind {
+    let json_replacements = match &parsed[0].kind {
         FileReplacementKind::Json(r) => r,
         FileReplacementKind::Text(_) => panic!("expected json kind"),
     };
@@ -90,13 +92,13 @@ fn test_integration_idempotent() {
 
 #[test]
 fn test_integration_light_theme_untouched() {
-    let replacements_json = read_fixture("replacements_test.json");
+    let raw = load_fixture("replacements_test.json");
     let source = read_fixture("target_test.jsonc");
 
-    let resolved_files =
-        parse_replacements_file(&replacements_json).expect("replacements_test.json should parse");
+    let parsed =
+        parse_replacements_file(&raw).expect("replacements_test.json should parse");
 
-    let json_replacements = match &resolved_files[0].kind {
+    let json_replacements = match &parsed[0].kind {
         FileReplacementKind::Json(r) => r,
         FileReplacementKind::Text(_) => panic!("expected json kind"),
     };
@@ -104,7 +106,6 @@ fn test_integration_light_theme_untouched() {
     let result =
         apply_replacements_to_text(&source, json_replacements).expect("apply should succeed");
 
-    // The light theme values must be preserved exactly as-is.
     assert!(
         result.modified.contains(r#""appearance": "light""#),
         "light theme entry must still be present"
@@ -121,13 +122,13 @@ fn test_integration_light_theme_untouched() {
 
 #[test]
 fn test_integration_second_scheme_untouched() {
-    let replacements_json = read_fixture("replacements_test.json");
+    let raw = load_fixture("replacements_test.json");
     let source = read_fixture("target_test.jsonc");
 
-    let resolved_files =
-        parse_replacements_file(&replacements_json).expect("replacements_test.json should parse");
+    let parsed =
+        parse_replacements_file(&raw).expect("replacements_test.json should parse");
 
-    let json_replacements = match &resolved_files[0].kind {
+    let json_replacements = match &parsed[0].kind {
         FileReplacementKind::Json(r) => r,
         FileReplacementKind::Text(_) => panic!("expected json kind"),
     };
@@ -135,12 +136,10 @@ fn test_integration_second_scheme_untouched() {
     let result =
         apply_replacements_to_text(&source, json_replacements).expect("apply should succeed");
 
-    // The second scheme (index 1) must not be touched.
     assert!(
         result.modified.contains(r#""name": "Other""#),
         "second scheme must still be present"
     );
-    // The second scheme has red = #FF0000 — it must remain unchanged.
     assert!(
         result.modified.contains(r##""red": "#FF0000""##),
         "second scheme's red (#FF0000) must be untouched"
@@ -153,13 +152,13 @@ fn test_integration_second_scheme_untouched() {
 
 #[test]
 fn test_integration_comments_preserved() {
-    let replacements_json = read_fixture("replacements_test.json");
+    let raw = load_fixture("replacements_test.json");
     let source = read_fixture("target_test.jsonc");
 
-    let resolved_files =
-        parse_replacements_file(&replacements_json).expect("replacements_test.json should parse");
+    let parsed =
+        parse_replacements_file(&raw).expect("replacements_test.json should parse");
 
-    let json_replacements = match &resolved_files[0].kind {
+    let json_replacements = match &parsed[0].kind {
         FileReplacementKind::Json(r) => r,
         FileReplacementKind::Text(_) => panic!("expected json kind"),
     };
@@ -167,7 +166,6 @@ fn test_integration_comments_preserved() {
     let result =
         apply_replacements_to_text(&source, json_replacements).expect("apply should succeed");
 
-    // Spot-check that comments from the original source survive in the output.
     assert!(
         result.modified.contains("// Fox Monokai test theme file"),
         "top-level comment must be preserved"
@@ -177,15 +175,11 @@ fn test_integration_comments_preserved() {
         "dark variant comment must be preserved"
     );
     assert!(
-        result
-            .modified
-            .contains("// foreground is intentionally wrong"),
+        result.modified.contains("// foreground is intentionally wrong"),
         "inline comment above foreground must be preserved"
     );
     assert!(
-        result
-            .modified
-            .contains("// accent_color is intentionally missing"),
+        result.modified.contains("// accent_color is intentionally missing"),
         "comment above the appended key must be preserved"
     );
     assert!(
@@ -200,14 +194,13 @@ fn test_integration_comments_preserved() {
 
 #[test]
 fn test_integration_json_fixture_produces_json_kind() {
-    let replacements_json = read_fixture("replacements_test.json");
+    let raw = load_fixture("replacements_test.json");
 
-    let resolved_files =
-        parse_replacements_file(&replacements_json).expect("replacements_test.json should parse");
+    let parsed =
+        parse_replacements_file(&raw).expect("replacements_test.json should parse");
 
-    assert_eq!(resolved_files.len(), 1);
-
-    match &resolved_files[0].kind {
+    assert_eq!(parsed.len(), 1);
+    match &parsed[0].kind {
         FileReplacementKind::Json(_) => {}
         FileReplacementKind::Text(_) => panic!("expected json kind for json fixture"),
     }
@@ -217,20 +210,16 @@ fn test_integration_json_fixture_produces_json_kind() {
 
 #[test]
 fn test_text_integration_apply_matches_expected() {
-    let replacements_json = read_fixture("replacements_text_test.json");
+    let raw = load_fixture("replacements_text_test.json");
     let source = read_fixture("target_text_test.txt");
     let expected = read_fixture("target_text_test_expected.txt");
 
-    let resolved_files = parse_replacements_file(&replacements_json)
+    let parsed = parse_replacements_file(&raw)
         .expect("replacements_text_test.json should parse without error");
 
-    assert_eq!(
-        resolved_files.len(),
-        1,
-        "fixture has exactly one file entry"
-    );
+    assert_eq!(parsed.len(), 1, "fixture has exactly one file entry");
 
-    let text_replacements = match &resolved_files[0].kind {
+    let text_replacements = match &parsed[0].kind {
         FileReplacementKind::Text(r) => r,
         FileReplacementKind::Json(_) => panic!("expected text replacements, got json"),
     };
@@ -242,7 +231,6 @@ fn test_text_integration_apply_matches_expected() {
         result.has_changes(),
         "expected some changes (source has intentionally wrong values)"
     );
-
     assert_eq!(
         result.modified, expected,
         "modified output does not match expected fixture.\n\
@@ -252,13 +240,13 @@ fn test_text_integration_apply_matches_expected() {
 
 #[test]
 fn test_text_integration_idempotent() {
-    let replacements_json = read_fixture("replacements_text_test.json");
+    let raw = load_fixture("replacements_text_test.json");
     let expected = read_fixture("target_text_test_expected.txt");
 
-    let resolved_files = parse_replacements_file(&replacements_json)
+    let parsed = parse_replacements_file(&raw)
         .expect("replacements_text_test.json should parse without error");
 
-    let text_replacements = match &resolved_files[0].kind {
+    let text_replacements = match &parsed[0].kind {
         FileReplacementKind::Text(r) => r,
         FileReplacementKind::Json(_) => panic!("expected text replacements, got json"),
     };
@@ -278,13 +266,13 @@ fn test_text_integration_idempotent() {
 
 #[test]
 fn test_text_integration_unmatched_lines_untouched() {
-    let replacements_json = read_fixture("replacements_text_test.json");
+    let raw = load_fixture("replacements_text_test.json");
     let source = read_fixture("target_text_test.txt");
 
-    let resolved_files = parse_replacements_file(&replacements_json)
-        .expect("replacements_text_test.json should parse");
+    let parsed =
+        parse_replacements_file(&raw).expect("replacements_text_test.json should parse");
 
-    let text_replacements = match &resolved_files[0].kind {
+    let text_replacements = match &parsed[0].kind {
         FileReplacementKind::Text(r) => r,
         FileReplacementKind::Json(_) => panic!("expected text replacements, got json"),
     };
@@ -292,11 +280,8 @@ fn test_text_integration_unmatched_lines_untouched() {
     let result =
         apply_text_replacements_to_text(&source, text_replacements).expect("apply should succeed");
 
-    // Lines not covered by any regex must be preserved verbatim.
     assert!(
-        result
-            .modified
-            .contains("# Fox Monokai ghostty test config"),
+        result.modified.contains("# Fox Monokai ghostty test config"),
         "comment line must be preserved"
     );
     assert!(
@@ -315,14 +300,13 @@ fn test_text_integration_unmatched_lines_untouched() {
 
 #[test]
 fn test_text_integration_fixture_produces_text_kind() {
-    let replacements_json = read_fixture("replacements_text_test.json");
+    let raw = load_fixture("replacements_text_test.json");
 
-    let resolved_files = parse_replacements_file(&replacements_json)
-        .expect("replacements_text_test.json should parse");
+    let parsed =
+        parse_replacements_file(&raw).expect("replacements_text_test.json should parse");
 
-    assert_eq!(resolved_files.len(), 1);
-
-    match &resolved_files[0].kind {
+    assert_eq!(parsed.len(), 1);
+    match &parsed[0].kind {
         FileReplacementKind::Text(_) => {}
         FileReplacementKind::Json(_) => panic!("expected text kind for text fixture"),
     }

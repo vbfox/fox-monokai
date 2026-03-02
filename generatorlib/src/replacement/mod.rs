@@ -16,11 +16,11 @@
 //! | Module          | Contents                                              |
 //! |-----------------|-------------------------------------------------------|
 //! | [`raw_types`]   | Raw serde deserialization types (internal)            |
-//! | [`types`]       | In-memory resolved types and [`types::ApplyResult`]   |
-//! | [`parse`]       | Parse raw JSON into resolved in-memory types          |
-//! | [`apply`]       | Apply resolved replacements to text/files             |
+//! | [`types`]       | In-memory parsed types and [`types::ApplyResult`]     |
+//! | [`parse`]       | Parse raw JSON into in-memory types                   |
+//! | [`apply`]       | Apply parsed replacements to text/files               |
 
-mod raw_types;
+pub mod raw_types;
 pub mod apply;
 pub mod parse;
 pub mod types;
@@ -29,10 +29,13 @@ pub mod types;
 // e.g. `replacement::parse_replacements_file` or
 // `replacement::FileReplacementKind`.
 
+// ── Raw types ─────────────────────────────────────────────────────────────────
+pub use raw_types::RawReplacementsFile;
+
 // ── In-memory types ───────────────────────────────────────────────────────────
 pub use types::{
-    ApplyResult, FileReplacementKind, JsonReplacements, ResolvedFileReplacements,
-    ResolvedReplacement, TextReplacements, TextRule,
+    ApplyResult, FileReplacementKind, JsonReplacement, JsonReplacements, ParsedFileReplacements,
+    TextReplacements, TextRule,
 };
 
 // ── Parse ─────────────────────────────────────────────────────────────────────

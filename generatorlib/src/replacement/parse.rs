@@ -1,59 +1,34 @@
-//! Parsing and resolution logic for the replacements file.
-//!
-//! Reads the raw JSON structure (see [`super::raw_types`]) and resolves all
-//! variable references into concrete color strings, producing the in-memory
-//! types defined in [`super::types`].
-
 use std::collections::HashMap;
-
-use serde_json;
-
-use crate::colors::format_color;
 
 use super::raw_types::{FileFormat, RawFileEntry, RawReplacementsFile};
 use super::types::{
-    FileReplacementKind, JsonReplacements, ResolvedFileReplacements, ResolvedReplacement,
+    FileReplacementKind, JsonReplacement, JsonReplacements, ParsedFileReplacements,
     TextReplacements, TextRule,
 };
 
-// ─── Public entry point ───────────────────────────────────────────────────────
-
-/// Parse and validate a replacements JSON file, resolving all variable
-/// references to their concrete values.
 pub fn parse_replacements_file(
-    content: &str,
-) -> Result<Vec<ResolvedFileReplacements>, Box<dyn std::error::Error>> {
-    let raw: RawReplacementsFile = serde_json::from_str(content)?;
-    resolve_replacements(&raw)
-}
-
-// ─── Internal resolution ──────────────────────────────────────────────────────
-
-fn resolve_replacements(
     file: &RawReplacementsFile,
-) -> Result<Vec<ResolvedFileReplacements>, Box<dyn std::error::Error>> {
-    let mut result = Vec::new();
-
-    for entry in &file.files {
-        let kind = match entry.format {
-            FileFormat::Json => {
-                FileReplacementKind::Json(resolve_json_replacements(entry, &file.variables)?)
-            }
-            FileFormat::Text => {
-                FileReplacementKind::Text(resolve_text_replacements(entry, &file.variables)?)
-            }
-        };
-
-        result.push(ResolvedFileReplacements {
-            path: entry.path.clone(),
-            kind,
-        });
-    }
-
-    Ok(result)
+) -> Result<Vec<ParsedFileReplacements>, Box<dyn std::error::Error>> {
+    file.files
+        .iter()
+        .map(|entry| {
+            let kind = match entry.format {
+                FileFormat::Json => {
+                    FileReplacementKind::Json(parse_json_replacements(entry, &file.variables)?)
+                }
+                FileFormat::Text => {
+                    FileReplacementKind::Text(parse_text_replacements(entry, &file.variables)?)
+                }
+            };
+            Ok(ParsedFileReplacements {
+                path: entry.path.clone(),
+                kind,
+            })
+        })
+        .collect()
 }
 
-/// Resolve replacements for a JSON-format file entry.
+/// Parse a JSON-format file entry.
 ///
 /// Expected shape of `entry.replacements`:
 /// ```json
@@ -62,7 +37,7 @@ fn resolve_replacements(
 ///   …
 /// }
 /// ```
-fn resolve_json_replacements(
+fn parse_json_replacements(
     entry: &RawFileEntry,
     variables: &HashMap<String, String>,
 ) -> Result<JsonReplacements, Box<dyn std::error::Error>> {
@@ -81,7 +56,7 @@ fn resolve_json_replacements(
             )
         })?;
 
-        let mut resolved_changes = Vec::new();
+        let mut changes = Vec::new();
         for (key, var_value) in changes_map {
             let var_name = var_value.as_str().ok_or_else(|| {
                 format!(
@@ -89,26 +64,29 @@ fn resolve_json_replacements(
                     key, json_path
                 )
             })?;
-            let value = variables.get(var_name).ok_or_else(|| {
-                format!(
+            if !variables.contains_key(var_name) {
+                return Err(format!(
                     "Unknown variable '{}' referenced for key '{}' at path '{}'",
                     var_name, key, json_path
                 )
-            })?;
-            let new_value = format_color(value).unwrap_or_else(|| value.clone());
-            resolved_changes.push((key.clone(), new_value));
+                .into());
+            }
+            changes.push((key.clone(), var_name.to_string()));
         }
 
-        entries.push(ResolvedReplacement {
+        entries.push(JsonReplacement {
             json_path: json_path.clone(),
-            changes: resolved_changes,
+            changes,
         });
     }
 
-    Ok(JsonReplacements { entries })
+    Ok(JsonReplacements {
+        variables: variables.clone(),
+        entries,
+    })
 }
 
-/// Resolve replacements for a text-format file entry.
+/// Parse a text-format file entry.
 ///
 /// Expected shape of `entry.replacements`:
 /// ```json
@@ -117,7 +95,7 @@ fn resolve_json_replacements(
 ///   …
 /// }
 /// ```
-fn resolve_text_replacements(
+fn parse_text_replacements(
     entry: &RawFileEntry,
     variables: &HashMap<String, String>,
 ) -> Result<TextReplacements, Box<dyn std::error::Error>> {
@@ -136,17 +114,17 @@ fn resolve_text_replacements(
             )
         })?;
 
-        let value = variables.get(var_name).ok_or_else(|| {
-            format!(
+        if !variables.contains_key(var_name) {
+            return Err(format!(
                 "Unknown variable '{}' referenced for pattern '{}'",
                 var_name, pattern_str
             )
-        })?;
+            .into());
+        }
 
         let pattern = regex::Regex::new(pattern_str)
             .map_err(|e| format!("Invalid regex pattern '{}': {}", pattern_str, e))?;
 
-        // Validate that the regex has at least one capture group.
         if pattern.captures_len() < 2 {
             return Err(format!(
                 "Regex '{}' must have at least one capture group (the part to replace)",
@@ -155,87 +133,109 @@ fn resolve_text_replacements(
             .into());
         }
 
-        let new_value = format_color(value).unwrap_or_else(|| value.clone());
         rules.push(TextRule {
             pattern,
-            value: new_value,
+            variable: var_name.to_string(),
         });
     }
 
-    Ok(TextReplacements { rules })
+    Ok(TextReplacements {
+        variables: variables.clone(),
+        rules,
+    })
 }
 
 // ─── Tests ────────────────────────────────────────────────────────────────────
 
 #[cfg(test)]
 mod tests {
+    use serde_json::json;
+
     use super::*;
+    use crate::replacement::raw_types::{FileFormat, RawFileEntry, RawReplacementsFile};
     use crate::replacement::types::FileReplacementKind;
+
+    // ── Helpers ───────────────────────────────────────────────────────────────
+
+    fn raw_json_file(path: &str, replacements: serde_json::Value) -> RawFileEntry {
+        RawFileEntry {
+            format: FileFormat::Json,
+            path: path.to_string(),
+            replacements,
+        }
+    }
+
+    fn raw_text_file(path: &str, replacements: serde_json::Value) -> RawFileEntry {
+        RawFileEntry {
+            format: FileFormat::Text,
+            path: path.to_string(),
+            replacements,
+        }
+    }
+
+    fn raw_file(variables: &[(&str, &str)], files: Vec<RawFileEntry>) -> RawReplacementsFile {
+        RawReplacementsFile {
+            variables: variables
+                .iter()
+                .map(|(k, v)| (k.to_string(), v.to_string()))
+                .collect(),
+            files,
+        }
+    }
+
+    // ── JSON format ───────────────────────────────────────────────────────────
 
     #[test]
     fn test_parse_json_format_minimal() {
-        let json = r##"{
-            "variables": { "fg": "#FFFFFF" },
-            "files": [
-                {
-                    "format": "json",
-                    "path": "some.json",
-                    "replacements": {
-                        "$.style": { "foreground": "fg" }
-                    }
-                }
-            ]
-        }"##;
+        let raw = raw_file(
+            &[("fg", "#FFFFFF")],
+            vec![raw_json_file("some.json", json!({ "$.style": { "foreground": "fg" } }))],
+        );
 
-        let resolved = parse_replacements_file(json).unwrap();
-        assert_eq!(resolved.len(), 1);
-        assert_eq!(resolved[0].path, "some.json");
+        let parsed = parse_replacements_file(&raw).unwrap();
+        assert_eq!(parsed.len(), 1);
+        assert_eq!(parsed[0].path, "some.json");
 
-        let entries = match &resolved[0].kind {
-            FileReplacementKind::Json(r) => &r.entries,
+        let (variables, entries) = match &parsed[0].kind {
+            FileReplacementKind::Json(r) => (&r.variables, &r.entries),
             FileReplacementKind::Text(_) => panic!("expected json kind"),
         };
         assert_eq!(entries.len(), 1);
         assert_eq!(entries[0].json_path, "$.style");
+        // The stored value is the variable *name*, not the resolved color.
         assert_eq!(
             entries[0].changes,
-            vec![("foreground".to_string(), "#FFFFFF".to_string())]
+            vec![("foreground".to_string(), "fg".to_string())]
         );
+        assert_eq!(variables.get("fg").map(String::as_str), Some("#FFFFFF"));
     }
 
     #[test]
     fn test_parse_json_format_default_when_missing() {
-        // No "format" key — should default to json.
-        let json = r##"{
-            "variables": { "fg": "#FFFFFF" },
-            "files": [
-                {
-                    "path": "some.json",
-                    "replacements": {
-                        "$.style": { "foreground": "fg" }
-                    }
-                }
-            ]
-        }"##;
+        // RawFileEntry with default format (Json) — no explicit format field.
+        let raw = raw_file(
+            &[("fg", "#FFFFFF")],
+            vec![RawFileEntry {
+                format: FileFormat::default(),
+                path: "some.json".to_string(),
+                replacements: json!({ "$.style": { "foreground": "fg" } }),
+            }],
+        );
 
-        let resolved = parse_replacements_file(json).unwrap();
+        let parsed = parse_replacements_file(&raw).unwrap();
         assert!(
-            matches!(resolved[0].kind, FileReplacementKind::Json(_)),
-            "missing format should default to json"
+            matches!(parsed[0].kind, FileReplacementKind::Json(_)),
+            "default format should be json"
         );
     }
 
     #[test]
     fn test_parse_json_unknown_variable() {
-        let json = r##"{
-            "variables": {},
-            "files": [{
-                "format": "json",
-                "path": "x.json",
-                "replacements": { "$.a": { "k": "no_such_var" } }
-            }]
-        }"##;
-        let err = parse_replacements_file(json).unwrap_err();
+        let raw = raw_file(
+            &[],
+            vec![raw_json_file("x.json", json!({ "$.a": { "k": "no_such_var" } }))],
+        );
+        let err = parse_replacements_file(&raw).unwrap_err();
         assert!(
             err.to_string().contains("no_such_var"),
             "error should mention the unknown variable name"
@@ -243,43 +243,55 @@ mod tests {
     }
 
     #[test]
+    fn test_parse_json_non_object_replacements_is_error() {
+        let raw = raw_file(
+            &[("fg", "#FFFFFF")],
+            vec![raw_json_file("x.json", json!("not an object"))],
+        );
+        let err = parse_replacements_file(&raw).unwrap_err();
+        assert!(err.to_string().contains("JSON object"));
+    }
+
+    #[test]
+    fn test_parse_json_non_object_path_value_is_error() {
+        let raw = raw_file(
+            &[("fg", "#FFFFFF")],
+            vec![raw_json_file("x.json", json!({ "$.style": "not an object" }))],
+        );
+        let err = parse_replacements_file(&raw).unwrap_err();
+        assert!(err.to_string().contains("$.style"));
+    }
+
+    // ── Text format ───────────────────────────────────────────────────────────
+
+    #[test]
     fn test_parse_text_format_minimal() {
-        let json = r##"{
-            "variables": { "bg": "#112233" },
-            "files": [
-                {
-                    "format": "text",
-                    "path": "config.txt",
-                    "replacements": {
-                        "^background = (.+)$": "bg"
-                    }
-                }
-            ]
-        }"##;
+        let raw = raw_file(
+            &[("bg", "#112233")],
+            vec![raw_text_file("config.txt", json!({ "^background = (.+)$": "bg" }))],
+        );
 
-        let resolved = parse_replacements_file(json).unwrap();
-        assert_eq!(resolved.len(), 1);
-        assert_eq!(resolved[0].path, "config.txt");
+        let parsed = parse_replacements_file(&raw).unwrap();
+        assert_eq!(parsed.len(), 1);
+        assert_eq!(parsed[0].path, "config.txt");
 
-        let rules = match &resolved[0].kind {
-            FileReplacementKind::Text(r) => &r.rules,
+        let (variables, rules) = match &parsed[0].kind {
+            FileReplacementKind::Text(r) => (&r.variables, &r.rules),
             FileReplacementKind::Json(_) => panic!("expected text kind"),
         };
         assert_eq!(rules.len(), 1);
-        assert_eq!(rules[0].value, "#112233");
+        // The stored value is the variable *name*, not the resolved color.
+        assert_eq!(rules[0].variable, "bg");
+        assert_eq!(variables.get("bg").map(String::as_str), Some("#112233"));
     }
 
     #[test]
     fn test_parse_text_unknown_variable() {
-        let json = r##"{
-            "variables": {},
-            "files": [{
-                "format": "text",
-                "path": "config.txt",
-                "replacements": { "^bg = (.+)$": "no_such_var" }
-            }]
-        }"##;
-        let err = parse_replacements_file(json).unwrap_err();
+        let raw = raw_file(
+            &[],
+            vec![raw_text_file("config.txt", json!({ "^bg = (.+)$": "no_such_var" }))],
+        );
+        let err = parse_replacements_file(&raw).unwrap_err();
         assert!(
             err.to_string().contains("no_such_var"),
             "error should mention the unknown variable name"
@@ -288,15 +300,11 @@ mod tests {
 
     #[test]
     fn test_parse_text_invalid_regex() {
-        let json = r##"{
-            "variables": { "bg": "#112233" },
-            "files": [{
-                "format": "text",
-                "path": "config.txt",
-                "replacements": { "[invalid(regex": "bg" }
-            }]
-        }"##;
-        let err = parse_replacements_file(json).unwrap_err();
+        let raw = raw_file(
+            &[("bg", "#112233")],
+            vec![raw_text_file("config.txt", json!({ "[invalid(regex": "bg" }))],
+        );
+        let err = parse_replacements_file(&raw).unwrap_err();
         assert!(
             err.to_string().contains("Invalid regex"),
             "error should mention invalid regex: {}",
@@ -306,15 +314,11 @@ mod tests {
 
     #[test]
     fn test_parse_text_regex_without_capture_group_is_error() {
-        let json = r##"{
-            "variables": { "bg": "#112233" },
-            "files": [{
-                "format": "text",
-                "path": "config.txt",
-                "replacements": { "^background = .+$": "bg" }
-            }]
-        }"##;
-        let err = parse_replacements_file(json).unwrap_err();
+        let raw = raw_file(
+            &[("bg", "#112233")],
+            vec![raw_text_file("config.txt", json!({ "^background = .+$": "bg" }))],
+        );
+        let err = parse_replacements_file(&raw).unwrap_err();
         assert!(
             err.to_string().contains("capture group"),
             "error should mention missing capture group: {}",

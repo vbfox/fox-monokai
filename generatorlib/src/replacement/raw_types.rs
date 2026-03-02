@@ -1,8 +1,4 @@
 //! Raw deserialization types for the replacements JSON file.
-//!
-//! These types map 1-to-1 onto the on-disk JSON structure and are only used
-//! during parsing.  After resolution they are discarded in favour of the
-//! in-memory types in [`super::types`].
 
 use std::collections::HashMap;
 
