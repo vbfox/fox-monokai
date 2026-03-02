@@ -1,3 +1,7 @@
+---
+source: generatorlib/tests/replace_integration.rs
+expression: second.modified
+---
 # Fox Monokai ghostty test config
 background = #112233
 foreground = #AABBCC

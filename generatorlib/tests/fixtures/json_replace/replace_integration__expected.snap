@@ -1,3 +1,7 @@
+---
+source: generatorlib/tests/replace_integration.rs
+expression: result.modified
+---
 {
   // Fox Monokai test theme file
   "themes": [

@@ -1,14 +1,20 @@
 //! Logic for applying parsed replacements to files.
 //!
-//! Two apply paths are provided, one for each format:
+//! A single unified apply surface is provided:
 //!
-//! - [`apply_replacements_to_text`] / [`apply_replacements_to_file`]: JSONC
-//!   files, edited surgically via the CST so that whitespace and comments are
-//!   fully preserved.
+//! - [`apply_replacements`]: applies a [`FileReplacementKind`] (JSON or text)
+//!   to an in-memory string.
 //!
-//! - [`apply_text_replacements_to_text`] / [`apply_text_replacements_to_file`]:
-//!   plain-text files, processed line-by-line with regex capture-group
-//!   replacement.
+//! - [`apply_replacements_to_file`]: reads a file from disk then delegates to
+//!   [`apply_replacements`].
+//!
+//! The two format-specific helpers remain private:
+//!
+//! - `apply_json_replacements`: JSONC files, edited surgically via the CST so
+//!   that whitespace and comments are fully preserved.
+//!
+//! - `apply_text_replacements`: plain-text files, processed line-by-line with
+//!   regex capture-group replacement.
 //!
 //! Variable names stored in the in-memory types are resolved against the
 //! variables map here, and color values are formatted via [`format_color`] at
@@ -51,14 +57,14 @@ fn resolve_variable(
     Ok(format_color(raw).unwrap_or_else(|| raw.clone()))
 }
 
-// ─── Applying JSON replacements ───────────────────────────────────────────────
+// ─── Format-specific helpers (private) ───────────────────────────────────────
 
 /// Apply parsed JSON replacements to the given JSONC source text.
 ///
 /// The JSONC CST is used to make surgical edits while preserving all
 /// whitespace, comments, and formatting.  Variable names are resolved and
 /// color-formatted here.
-pub fn apply_replacements_to_text(
+fn apply_json_replacements(
     source: &str,
     replacements: &JsonReplacements,
 ) -> Result<ApplyResult, Box<dyn std::error::Error>> {
@@ -116,18 +122,6 @@ pub fn apply_replacements_to_text(
     })
 }
 
-/// Read a JSONC file from disk and apply the parsed JSON replacements to it.
-pub fn apply_replacements_to_file(
-    file_path: &Path,
-    replacements: &JsonReplacements,
-) -> Result<ApplyResult, Box<dyn std::error::Error>> {
-    let source = std::fs::read_to_string(file_path)
-        .map_err(|e| format!("Failed to read '{}': {}", file_path.display(), e))?;
-    apply_replacements_to_text(&source, replacements)
-}
-
-// ─── Applying text replacements ───────────────────────────────────────────────
-
 /// Apply parsed text replacements to the given plain-text source.
 ///
 /// Each line is tested against every rule in order.  When a rule's regex
@@ -135,7 +129,7 @@ pub fn apply_replacements_to_file(
 /// replaced with the resolved, formatted color value; the rest of the line
 /// (including anything outside the first capture group) is left unchanged.
 /// Each line is only ever modified by the first matching rule.
-pub fn apply_text_replacements_to_text(
+fn apply_text_replacements(
     source: &str,
     replacements: &TextReplacements,
 ) -> Result<ApplyResult, Box<dyn std::error::Error>> {
@@ -194,14 +188,30 @@ pub fn apply_text_replacements_to_text(
     })
 }
 
-/// Read a plain-text file from disk and apply the parsed text replacements.
-pub fn apply_text_replacements_to_file(
+// ─── Unified public API ───────────────────────────────────────────────────────
+
+/// Apply replacements (JSON or text format) to the given source string.
+///
+/// Dispatches to the appropriate format-specific implementation based on the
+/// [`FileReplacementKind`] variant.
+pub fn apply_replacements(
+    source: &str,
+    kind: &FileReplacementKind,
+) -> Result<ApplyResult, Box<dyn std::error::Error>> {
+    match kind {
+        FileReplacementKind::Json(replacements) => apply_json_replacements(source, replacements),
+        FileReplacementKind::Text(replacements) => apply_text_replacements(source, replacements),
+    }
+}
+
+/// Read a file from disk and apply replacements (JSON or text format) to it.
+pub fn apply_replacements_to_file(
     file_path: &Path,
-    replacements: &TextReplacements,
+    kind: &FileReplacementKind,
 ) -> Result<ApplyResult, Box<dyn std::error::Error>> {
     let source = std::fs::read_to_string(file_path)
         .map_err(|e| format!("Failed to read '{}': {}", file_path.display(), e))?;
-    apply_text_replacements_to_text(&source, replacements)
+    apply_replacements(&source, kind)
 }
 
 // ─── Diff output ──────────────────────────────────────────────────────────────
@@ -246,14 +256,7 @@ pub fn run_replace(
     for file_entry in &parsed_files {
         let file_path = base_dir.join(&file_entry.path);
 
-        let result = match &file_entry.kind {
-            FileReplacementKind::Json(replacements) => {
-                apply_replacements_to_file(&file_path, replacements)?
-            }
-            FileReplacementKind::Text(replacements) => {
-                apply_text_replacements_to_file(&file_path, replacements)?
-            }
-        };
+        let result = apply_replacements_to_file(&file_path, &file_entry.kind)?;
 
         if write {
             if result.has_changes() {
@@ -342,7 +345,7 @@ mod tests {
         let source = r##"{"style": {"color": "#OLD"}}"##;
         let replacements = make_json_replacements(vec![("$.style", vec![("color", "#NEW")])]);
 
-        let result = apply_replacements_to_text(source, &replacements).unwrap();
+        let result = apply_json_replacements(source, &replacements).unwrap();
         assert!(result.modified.contains("\"#NEW\""), "value should be updated");
         assert!(!result.modified.contains("\"#OLD\""), "old value should be gone");
         assert_eq!(result.changes_count, 1);
@@ -353,7 +356,7 @@ mod tests {
         let source = r##"{"style": {"existing": "#EEEEEE"}}"##;
         let replacements = make_json_replacements(vec![("$.style", vec![("newkey", "#AAAAAA")])]);
 
-        let result = apply_replacements_to_text(source, &replacements).unwrap();
+        let result = apply_json_replacements(source, &replacements).unwrap();
         assert!(result.modified.contains("\"newkey\""), "new key should be present");
         assert!(result.modified.contains("\"#AAAAAA\""), "new value should be present");
         assert!(result.modified.contains("\"existing\""), "existing key should be preserved");
@@ -365,7 +368,7 @@ mod tests {
         let source = r##"{"style": {"color": "#SAME"}}"##;
         let replacements = make_json_replacements(vec![("$.style", vec![("color", "#SAME")])]);
 
-        let result = apply_replacements_to_text(source, &replacements).unwrap();
+        let result = apply_json_replacements(source, &replacements).unwrap();
         assert_eq!(result.changes_count, 0, "idempotent: no changes if value already matches");
         assert_eq!(result.original, result.modified);
     }
@@ -380,7 +383,7 @@ mod tests {
 }"##;
         let replacements = make_json_replacements(vec![("$.style", vec![("color", "#NEW")])]);
 
-        let result = apply_replacements_to_text(source, &replacements).unwrap();
+        let result = apply_json_replacements(source, &replacements).unwrap();
         assert!(result.modified.contains("// This is a comment"), "comment must be preserved");
         assert!(result.modified.contains("\"#NEW\""));
     }
@@ -398,7 +401,7 @@ mod tests {
             vec![("fg", "#NEW")],
         )]);
 
-        let result = apply_replacements_to_text(source, &replacements).unwrap();
+        let result = apply_json_replacements(source, &replacements).unwrap();
         assert!(result.modified.contains("\"#NEW\""), "dark theme fg should be updated");
         assert!(result.modified.contains("\"#LIGHT\""), "light theme fg should be untouched");
         assert_eq!(result.changes_count, 1);
@@ -410,7 +413,7 @@ mod tests {
         let replacements =
             make_json_replacements(vec![("$.schemes[0]", vec![("bg", "#NEW")])]);
 
-        let result = apply_replacements_to_text(source, &replacements).unwrap();
+        let result = apply_json_replacements(source, &replacements).unwrap();
         assert!(result.modified.contains("\"#NEW\""));
         assert!(result.modified.contains("\"#OTHER\""), "second scheme should be untouched");
     }
@@ -420,7 +423,7 @@ mod tests {
         let source = r#"{"items": ["a", "b"]}"#;
         let replacements =
             make_json_replacements(vec![("$.items[0]", vec![("key", "val")])]);
-        let err = apply_replacements_to_text(source, &replacements).unwrap_err();
+        let err = apply_json_replacements(source, &replacements).unwrap_err();
         assert!(err.to_string().contains("non-object"), "should error on non-object match");
     }
 
@@ -438,7 +441,7 @@ mod tests {
             }],
         };
 
-        let result = apply_replacements_to_text(source, &replacements).unwrap();
+        let result = apply_json_replacements(source, &replacements).unwrap();
         // #abc expands to #AABBCC
         assert!(result.modified.contains("\"#AABBCC\""), "color should be expanded and uppercased");
         assert_eq!(result.changes_count, 1);
@@ -454,7 +457,7 @@ mod tests {
                 changes: vec![("color".to_string(), "no_such_var".to_string())],
             }],
         };
-        let err = apply_replacements_to_text(source, &replacements).unwrap_err();
+        let err = apply_json_replacements(source, &replacements).unwrap_err();
         assert!(err.to_string().contains("no_such_var"));
     }
 
@@ -465,7 +468,7 @@ mod tests {
         let source = "background = #000000\n";
         let replacements = make_text_replacements(vec![("^background = (.+)$", "#112233")]);
 
-        let result = apply_text_replacements_to_text(source, &replacements).unwrap();
+        let result = apply_text_replacements(source, &replacements).unwrap();
         assert_eq!(result.modified, "background = #112233\n");
         assert_eq!(result.changes_count, 1);
     }
@@ -478,7 +481,7 @@ mod tests {
             ("^foreground = (.+)$", "#AABBCC"),
         ]);
 
-        let result = apply_text_replacements_to_text(source, &replacements).unwrap();
+        let result = apply_text_replacements(source, &replacements).unwrap();
         assert!(result.modified.contains("background = #112233"));
         assert!(result.modified.contains("foreground = #AABBCC"));
         assert_eq!(result.changes_count, 2);
@@ -489,7 +492,7 @@ mod tests {
         let source = "# comment\nbackground = #000000\ncursor-color = #999999\n";
         let replacements = make_text_replacements(vec![("^background = (.+)$", "#112233")]);
 
-        let result = apply_text_replacements_to_text(source, &replacements).unwrap();
+        let result = apply_text_replacements(source, &replacements).unwrap();
         assert!(result.modified.contains("# comment"), "comment must be preserved");
         assert!(result.modified.contains("background = #112233"), "bg must be updated");
         assert!(
@@ -504,7 +507,7 @@ mod tests {
         let source = "background = #112233\n";
         let replacements = make_text_replacements(vec![("^background = (.+)$", "#112233")]);
 
-        let result = apply_text_replacements_to_text(source, &replacements).unwrap();
+        let result = apply_text_replacements(source, &replacements).unwrap();
         assert_eq!(result.changes_count, 0, "no changes when already correct");
         assert_eq!(result.original, result.modified);
     }
@@ -517,7 +520,7 @@ mod tests {
             ("^background = (.+)$", "#SECOND"),
         ]);
 
-        let result = apply_text_replacements_to_text(source, &replacements).unwrap();
+        let result = apply_text_replacements(source, &replacements).unwrap();
         assert!(result.modified.contains("background = #FIRST"), "first rule must win");
         assert!(!result.modified.contains("#SECOND"), "second rule must not apply");
         assert_eq!(result.changes_count, 1);
@@ -529,10 +532,10 @@ mod tests {
         let without_newline = "key = val";
         let rules = make_text_replacements(vec![("^key = (.+)$", "new")]);
 
-        let r1 = apply_text_replacements_to_text(with_newline, &rules).unwrap();
+        let r1 = apply_text_replacements(with_newline, &rules).unwrap();
         assert!(r1.modified.ends_with('\n'), "trailing newline must be preserved");
 
-        let r2 = apply_text_replacements_to_text(without_newline, &rules).unwrap();
+        let r2 = apply_text_replacements(without_newline, &rules).unwrap();
         assert!(!r2.modified.ends_with('\n'), "no trailing newline must be preserved");
     }
 
@@ -541,7 +544,7 @@ mod tests {
         let source = "key = old_value\n";
         let replacements = make_text_replacements(vec![("^key = (.+)$", "new_value")]);
 
-        let result = apply_text_replacements_to_text(source, &replacements).unwrap();
+        let result = apply_text_replacements(source, &replacements).unwrap();
         assert_eq!(result.modified, "key = new_value\n");
     }
 
@@ -559,7 +562,7 @@ mod tests {
             }],
         };
 
-        let result = apply_text_replacements_to_text(source, &replacements).unwrap();
+        let result = apply_text_replacements(source, &replacements).unwrap();
         // #abc expands to #AABBCC
         assert_eq!(result.modified, "background = #AABBCC\n");
         assert_eq!(result.changes_count, 1);
@@ -575,8 +578,32 @@ mod tests {
                 variable: "no_such_var".to_string(),
             }],
         };
-        let err = apply_text_replacements_to_text(source, &replacements).unwrap_err();
+        let err = apply_text_replacements(source, &replacements).unwrap_err();
         assert!(err.to_string().contains("no_such_var"));
+    }
+
+    // ── Unified apply_replacements dispatch ───────────────────────────────────
+
+    #[test]
+    fn test_apply_replacements_dispatches_json() {
+        let source = r##"{"style": {"color": "#OLD"}}"##;
+        let replacements = make_json_replacements(vec![("$.style", vec![("color", "#NEW")])]);
+        let kind = FileReplacementKind::Json(replacements);
+
+        let result = apply_replacements(source, &kind).unwrap();
+        assert!(result.modified.contains("\"#NEW\""));
+        assert_eq!(result.changes_count, 1);
+    }
+
+    #[test]
+    fn test_apply_replacements_dispatches_text() {
+        let source = "background = #000000\n";
+        let replacements = make_text_replacements(vec![("^background = (.+)$", "#112233")]);
+        let kind = FileReplacementKind::Text(replacements);
+
+        let result = apply_replacements(source, &kind).unwrap();
+        assert_eq!(result.modified, "background = #112233\n");
+        assert_eq!(result.changes_count, 1);
     }
 
     // ── End-to-end round-trips ─────────────────────────────────────────────────
@@ -601,10 +628,6 @@ mod tests {
 
         let raw: RawReplacementsFile = serde_json::from_str(&replacements_json).unwrap();
         let parsed = parse_replacements_file(&raw).unwrap();
-        let json_replacements = match &parsed[0].kind {
-            FileReplacementKind::Json(r) => r,
-            FileReplacementKind::Text(_) => panic!("expected json kind"),
-        };
 
         let source = r##"{
   "themes": [
@@ -617,7 +640,7 @@ mod tests {
   ]
 }"##;
 
-        let result = apply_replacements_to_text(source, json_replacements).unwrap();
+        let result = apply_replacements(source, &parsed[0].kind).unwrap();
 
         assert!(result.modified.contains("\"#AABBCC\""), "fg should be updated");
         assert!(result.modified.contains("\"#112233\""), "bg should be appended");
@@ -643,14 +666,10 @@ mod tests {
 
         let raw: RawReplacementsFile = serde_json::from_str(&replacements_json).unwrap();
         let parsed = parse_replacements_file(&raw).unwrap();
-        let text_replacements = match &parsed[0].kind {
-            FileReplacementKind::Text(r) => r,
-            FileReplacementKind::Json(_) => panic!("expected text kind"),
-        };
 
         let source =
             "# ghostty config\nbackground = #000000\nforeground = #000000\ncursor-color = #F2D5CF\n";
-        let result = apply_text_replacements_to_text(source, text_replacements).unwrap();
+        let result = apply_replacements(source, &parsed[0].kind).unwrap();
 
         assert!(result.modified.contains("background = #303446"), "bg updated");
         assert!(result.modified.contains("foreground = #C6D0F5"), "fg updated");
