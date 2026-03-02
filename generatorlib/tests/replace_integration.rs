@@ -1,20 +1,5 @@
 //! Integration tests for the `replace` command.
 //!
-//! These tests exercise the full pipeline:
-//!   1. Deserialise a replacements fixture JSON file into a `RawReplacementsFile`
-//!   2. Parse it into the in-memory representation
-//!   3. Apply the resolved replacements to the target file
-//!   4. Compare the output with the insta snapshot
-//!   5. Verify idempotency (applying again produces no further changes)
-//!
-//! Fixture layout (one folder per test group):
-//!   tests/fixtures/json_replace/
-//!     replacements.json   – replacement rules
-//!     source.jsonc        – file to transform
-//!   tests/fixtures/text_replace/
-//!     replacements.json   – replacement rules
-//!     source.txt          – file to transform
-//!
 //! Snapshots are stored alongside the fixtures in each test folder and managed
 //! by `insta`. To update them after an intentional change run:
 //!   cargo insta review
