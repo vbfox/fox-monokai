@@ -6,16 +6,13 @@ use serde::Deserialize;
 
 #[derive(Debug, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
+#[derive(Default)]
 pub enum FileFormat {
+    #[default]
     Json,
     Text,
 }
 
-impl Default for FileFormat {
-    fn default() -> Self {
-        FileFormat::Json
-    }
-}
 
 #[derive(Debug, Deserialize)]
 pub struct RawFileEntry {
