@@ -391,7 +391,10 @@ mod tests {
     fn test_as_str() {
         assert_eq!(parse_node(r#""hello""#).as_str(), Some("hello"));
         assert_eq!(parse_node(r#""hello world""#).as_str(), Some("hello world"));
-        assert_eq!(parse_node(r#""hello\t\\world""#).as_str(), Some("hello\t\\world"));
+        assert_eq!(
+            parse_node(r#""hello\t\\world""#).as_str(),
+            Some("hello\t\\world")
+        );
         assert_eq!(parse_node("42").as_str(), None);
         assert_eq!(parse_node("3.14").as_str(), None);
         assert_eq!(parse_node("true").as_str(), None);

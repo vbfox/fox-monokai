@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 
 use clap::{Parser, Subcommand};
-use generatorlib::format_colors;
+use generatorlib::json_format_colors;
 use generatorlib::replace;
 
 #[derive(Parser)]
@@ -74,7 +74,7 @@ fn generate_zed() {
 
     let output_path = input_path.clone();
 
-    match format_colors::format_colors_in_jsonc_file(&input_path, &output_path) {
+    match json_format_colors::format_colors_in_jsonc_file(&input_path, &output_path) {
         Ok(count) => {
             if count == 0 {
                 println!("  All colors already normalized, no changes made.");
