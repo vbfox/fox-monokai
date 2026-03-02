@@ -1,0 +1,13 @@
+{
+  "schemes": [
+    {
+      "name": "Fox Monokai",
+      "red": "#000000"
+    },
+    {
+      "name": "Other",
+      "red": "#FF0000",
+      "foreground": "#CCCCCC"
+    }
+  ]
+}

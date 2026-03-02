@@ -1,11 +1,12 @@
 ---
 source: generatorlib/tests/replace_integration.rs
-expression: second.modified
+expression: result.modified
 ---
-# Fox Monokai ghostty test config
+# Theses 2 values will be changed:
 background = #112233
 foreground = #AABBCC
+
+# All the rest stays unchanged
 cursor-color = #000000
-# palette entries
 palette = 0=#000000
 palette = 1=#000000

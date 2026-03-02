@@ -1,0 +1,18 @@
+---
+source: generatorlib/tests/replace_integration.rs
+expression: result.modified
+---
+{
+  "schemes": [
+    {
+      "name": "Fox Monokai",
+      "red": "#E06C75",
+      "foreground": "#AABBCC"
+    },
+    {
+      "name": "Other",
+      "red": "#FF0000",
+      "foreground": "#CCCCCC"
+    }
+  ]
+}

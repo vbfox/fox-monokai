@@ -8,13 +8,19 @@
   "files": [
     {
       "format": "json",
-      "path": "target_test.jsonc",
+      "path": "zed_theme.jsonc",
       "replacements": {
         "$.themes[?(@.appearance == \"dark\")].style": {
           "foreground": "fg",
           "background": "bg",
           "accent_color": "accent"
-        },
+        }
+      }
+    },
+    {
+      "format": "json",
+      "path": "windows_terminal.json",
+      "replacements": {
         "$.schemes[0]": {
           "red": "ansi.red",
           "foreground": "fg"

@@ -1,7 +1,8 @@
-# Fox Monokai ghostty test config
+# Theses 2 values will be changed:
 background = #000000
 foreground = #000000
+
+# All the rest stays unchanged
 cursor-color = #000000
-# palette entries
 palette = 0=#000000
 palette = 1=#000000

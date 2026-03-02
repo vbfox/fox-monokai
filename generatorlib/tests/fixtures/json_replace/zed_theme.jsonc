@@ -20,20 +20,5 @@
         "background": "#FFFFFF"
       }
     }
-  ],
-  "schemes": [
-    {
-      // Terminal color scheme
-      "name": "Fox Monokai",
-      // red is intentionally wrong
-      "red": "#000000"
-      // foreground is intentionally missing
-    },
-    {
-      // Second scheme — should NOT be modified
-      "name": "Other",
-      "red": "#FF0000",
-      "foreground": "#CCCCCC"
-    }
   ]
 }

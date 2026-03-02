@@ -6,7 +6,7 @@
   "files": [
     {
       "format": "text",
-      "path": "target_text_test.txt",
+      "path": "source.txt",
       "replacements": {
         "^background = (.+)$": "bg",
         "^foreground = (.+)$": "fg"
